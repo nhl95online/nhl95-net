@@ -118,11 +118,12 @@ const TEAM_KEYWORD_META: Record<string, { coachName: string; discordId: string; 
 };
 
 function encodeDiscordLogoUrl(rawUrl?: string | null): string {
-  if (!rawUrl) return '';
+  const trimmed = String(rawUrl || '').trim();
+  if (!trimmed) return '';
   try {
-    return encodeURI(decodeURI(rawUrl)).replace(/\(/g, '%28').replace(/\)/g, '%29');
+    return encodeURI(decodeURI(trimmed)).replace(/\(/g, '%28').replace(/\)/g, '%29');
   } catch {
-    return rawUrl.replace(/ /g, '%20');
+    return trimmed.replace(/ /g, '%20');
   }
 }
 
