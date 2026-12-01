@@ -40,6 +40,8 @@ const W_TEAM_DEFAULT_NAMES: Record<string, string> = {
   VHV: 'Victoriaville',
   WDY: 'Woodbury',
   ETI: 'Etobicoke',
+  BKN: 'Brooklyn Boogie',
+  SUN: 'Sunnyvale Shithawks',
 };
 
 const O_TEAM_DEFAULT_NAMES: Record<string, string> = {
@@ -360,7 +362,10 @@ export default function ActiveRostersFuturesView({
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [splitColumns, setSplitColumns] = useState<boolean>(false);
   const [teamsMetaByAbbr, setTeamsMetaByAbbr] = useState<
-    Record<string, { team_id?: number; team_name: string; coach_name?: string; coach_id?: number; banner_filename?: string }>
+    Record<string, { team_id?: number; team_name: string; coach_name?: string; coach_id?: number; banner_filename?: string; league_id?: number }>
+  >({});
+  const [expansionDbRostersByAbbr, setExpansionDbRostersByAbbr] = useState<
+    Record<string, Array<{ name: string; pos: 'G' | 'F' | 'D' }>>
   >({});
   const [tradesRows, setTradesRows] = useState<any[]>([]);
   const [leaguesRows, setLeaguesRows] = useState<any[]>([]);
@@ -460,10 +465,19 @@ export default function ActiveRostersFuturesView({
 
   const orderedTeamAbbrs = useMemo(() => {
     const codesObj = seasonConfig.teamCodes || {};
-    return Object.keys(codesObj)
+    const base = Object.keys(codesObj)
       .sort((a, b) => Number(a) - Number(b))
       .map((k) => codesObj[k]);
-  }, [seasonConfig]);
+
+    if (leagueType === 'W') {
+      const baseSet = new Set(base);
+      const expansionAbbrs = Object.keys(teamsMetaByAbbr)
+        .filter((abbr) => !baseSet.has(abbr) && (abbr === 'BKN' || abbr === 'SUN' || teamsMetaByAbbr[abbr]?.league_id === 41))
+        .sort();
+      return [...base, ...expansionAbbrs];
+    }
+    return base;
+  }, [seasonConfig, leagueType, teamsMetaByAbbr]);
 
   useEffect(() => {
     if (selectedTeamAbbr !== 'ALL' && !orderedTeamAbbrs.includes(selectedTeamAbbr)) {
@@ -477,7 +491,7 @@ export default function ActiveRostersFuturesView({
     async function loadTeamsMeta() {
       try {
         const [teamsRes, coachesRes, tradesRes, leaguesRes] = await Promise.all([
-          supabase.from('league_teams').select('*').in('league_id', [38, 39, 40]),
+          supabase.from('league_teams').select('*').in('league_id', [38, 39, 40, 41]).order('league_id', { ascending: true }),
           supabase.from('league_coaches').select('coach_id, coach_name'),
           supabase.from('league_trades').select('*').order('trade id', { ascending: true }),
           supabase.from('leagues').select('league_id, league_name, status, rules_json'),
@@ -493,7 +507,7 @@ export default function ActiveRostersFuturesView({
           }
         });
 
-        const map: Record<string, { team_id?: number; team_name: string; coach_name?: string; coach_id?: number; banner_filename?: string }> = {};
+        const map: Record<string, { team_id?: number; team_name: string; coach_name?: string; coach_id?: number; banner_filename?: string; league_id?: number }> = {};
         (teamsRes.data || []).forEach((t: any) => {
           const abbr = String(t.abbreviation || '').trim().toUpperCase();
           if (!abbr) return;
@@ -510,10 +524,44 @@ export default function ActiveRostersFuturesView({
             coach_name: cName,
             coach_id: cId,
             banner_filename: t.banner_filename || undefined,
+            league_id: Number(t.league_id),
           };
         });
 
         setTeamsMetaByAbbr(map);
+
+        // Fetch league_rosters for any expansion teams (e.g. BKN / SUN in league_id 40/41) not in static W_SEASON_CONFIG
+        const staticAbbrSet = new Set(Object.values(W_SEASON_CONFIG.teamCodes || {}));
+        const expansionEntries = Object.entries(map).filter(
+          ([abbr, meta]) => !staticAbbrSet.has(abbr) && meta.team_id && (abbr === 'BKN' || abbr === 'SUN' || meta.league_id === 41)
+        );
+        if (expansionEntries.length > 0) {
+          const expTeamIds = expansionEntries.map(([, m]) => Number(m.team_id));
+          const { data: expRosters } = await supabase
+            .from('league_rosters')
+            .select('team_id, player_name, pos')
+            .in('team_id', expTeamIds)
+            .in('league_id', [40, 41]);
+
+          if (!cancelled && expRosters) {
+            const byAbbr: Record<string, Array<{ name: string; pos: 'G' | 'F' | 'D' }>> = {};
+            const abbrByTid = new Map<number, string>(
+              expansionEntries.map(([abbr, m]) => [Number(m.team_id), abbr])
+            );
+            expRosters.forEach((r: any) => {
+              const a = abbrByTid.get(Number(r.team_id));
+              const pName = String(r.player_name || '').trim();
+              if (!a || !pName || pName === '--') return;
+              const rawPos = String(r.pos || 'F').trim().toUpperCase();
+              const pos: 'G' | 'F' | 'D' = rawPos === 'G' ? 'G' : rawPos.includes('D') ? 'D' : 'F';
+              if (!byAbbr[a]) byAbbr[a] = [];
+              if (!byAbbr[a].some((x) => normName(x.name) === normName(pName))) {
+                byAbbr[a].push({ name: pName, pos });
+              }
+            });
+            setExpansionDbRostersByAbbr(byAbbr);
+          }
+        }
       } catch (e) {
         console.error('Error loading teams metadata for league rosters view:', e);
       }
@@ -725,6 +773,16 @@ export default function ActiveRostersFuturesView({
           teamDefense.push({ name, pos: 'D' });
         }
       });
+
+      // If no static roster exists (e.g. W19 expansion teams BKN / SUN), seed from DB league_rosters
+      if (teamGoalies.length === 0 && teamForwards.length === 0 && teamDefense.length === 0) {
+        const expList = expansionDbRostersByAbbr[abbr] || [];
+        expList.forEach((item) => {
+          if (item.pos === 'G') teamGoalies.push({ name: item.name, pos: 'G' });
+          else if (item.pos === 'D') teamDefense.push({ name: item.name, pos: 'D' });
+          else teamForwards.push({ name: item.name, pos: 'F' });
+        });
+      }
 
       rostersByTeam[abbr] = { G: teamGoalies, F: teamForwards, D: teamDefense };
     });
@@ -997,7 +1055,7 @@ export default function ActiveRostersFuturesView({
     });
 
     return rows;
-  }, [seasonConfig, orderedTeamAbbrs, teamsMetaByAbbr, leagueType, playerDbMap, years, archivedYears, tradesRows, confirmedRostersByAbbr, plannerEdits]);
+  }, [seasonConfig, orderedTeamAbbrs, teamsMetaByAbbr, leagueType, playerDbMap, years, archivedYears, tradesRows, confirmedRostersByAbbr, plannerEdits, expansionDbRostersByAbbr]);
 
   // Detect any teams currently over the 2 G / 5 F / 3 D compliance limits
   const nonCompliantTeams = useMemo(() => {
