@@ -225,7 +225,7 @@ const CURRENT_LEAGUES_CONFIG = [
     currentSeasonName: 'W18 (2013)', 
     seasonYear: 2013, 
     ratingSourceYear: 2012, // Prior season ratings baseline
-    seasonId: 38, 
+    seasonId: 40, 
     prefix: 'W', 
     futureDraftYears: [2014, 2015, 2016], 
     draftRounds: ['1st', '2nd'],
