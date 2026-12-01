@@ -632,12 +632,15 @@ export default function TradesPage() {
             }
           }
 
-          // Also merge any teams in league_teams for this season (e.g. expansion teams without standings rows yet)
+          // Also merge any teams in league_teams for this season (and upcoming W19 expansion teams when on W18)
           if (typeof targetSeasonId === 'number') {
+            const effectiveLid = targetSeasonId === 38 ? 40 : targetSeasonId;
+            const leagueIdsToMerge = effectiveLid === 40 ? [40, 41] : [effectiveLid];
             const { data: directTeams } = await supabase
               .from('league_teams')
               .select('*')
-              .eq('league_id', targetSeasonId === 38 ? 40 : targetSeasonId);
+              .in('league_id', leagueIdsToMerge)
+              .order('league_id', { ascending: true });
 
             if (directTeams && directTeams.length > 0) {
               const seenIds = new Set(teamsList.map((t) => String(t.team_id)));
