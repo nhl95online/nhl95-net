@@ -632,32 +632,39 @@ export default function TradesPage() {
             }
           }
 
-          // Fallback if standings empty for that season
-          if (teamsList.length === 0) {
-            let teamQuery = supabase
+          // Also merge any teams in league_teams for this season (e.g. expansion teams without standings rows yet)
+          if (typeof targetSeasonId === 'number') {
+            const { data: directTeams } = await supabase
               .from('league_teams')
-              .select('*');
+              .select('*')
+              .eq('league_id', targetSeasonId === 38 ? 40 : targetSeasonId);
 
-            if (typeof targetSeasonId === 'number') {
-              teamQuery = teamQuery.eq('league_id', targetSeasonId === 38 ? 40 : targetSeasonId);
-            }
-
-            const { data: directTeams } = await teamQuery;
             if (directTeams && directTeams.length > 0) {
-              teamsList = directTeams.map((t: any) =>
-                enrichTeamCoachAndLogo(
-                  {
-                    team_id: String(t.team_id),
-                    team_name: t.team_name || `Team ${t.team_id}`,
-                    abbreviation: t.abbreviation || `TM${t.team_id}`,
-                    logo_url: t.logo_url || '',
-                    coach_id: t.coach_id,
-                    coach_name: t.coach_name,
-                    league_id: t.league_id,
-                  },
-                  coachMap
-                )
+              const seenIds = new Set(teamsList.map((t) => String(t.team_id)));
+              const seenAbbrs = new Set(
+                teamsList.map((t) => String(t.abbreviation || '').trim().toUpperCase()).filter(Boolean)
               );
+              directTeams.forEach((t: any) => {
+                const tid = String(t.team_id);
+                const abbr = String(t.abbreviation || '').trim().toUpperCase();
+                if (seenIds.has(tid) || (abbr && seenAbbrs.has(abbr))) return;
+                seenIds.add(tid);
+                if (abbr) seenAbbrs.add(abbr);
+                teamsList.push(
+                  enrichTeamCoachAndLogo(
+                    {
+                      team_id: tid,
+                      team_name: t.team_name || `Team ${t.team_id}`,
+                      abbreviation: t.abbreviation || `TM${t.team_id}`,
+                      logo_url: t.logo_url || '',
+                      coach_id: t.coach_id,
+                      coach_name: t.coach_name,
+                      league_id: t.league_id,
+                    },
+                    coachMap
+                  )
+                );
+              });
             }
           }
         }
