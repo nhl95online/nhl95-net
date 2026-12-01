@@ -737,9 +737,80 @@ export default function TradesPage() {
           }
         }
 
+        // Apply confirmed player trades from league_trades chronologically to this team's roster
+        const teamAbbrUpper = String(abbr || '').trim().toUpperCase();
+        const workingRows: any[] = [...(rosterRows || [])];
+        if (teamAbbrUpper && trades && trades.length > 0) {
+          const parseTradeSidePlayers = (tradeStr: string): Array<{ pos: string; name: string }> => {
+            if (!tradeStr) return [];
+            return tradeStr
+              .split(',')
+              .map((part) => part.trim())
+              .filter((part) => part && !/rdpk|pick|round|\b\d{4}\b/i.test(part))
+              .map((part) => {
+                const m = part.match(/^(F|D|G|LW|RW|C|LD|RD)\s+(.+)$/i);
+                if (m) {
+                  const pRaw = m[1].toUpperCase();
+                  const pos = pRaw === 'G' ? 'G' : pRaw.includes('D') ? 'D' : 'F';
+                  return { pos, name: m[2].trim() };
+                }
+                return { pos: 'F', name: part };
+              });
+          };
+
+          const normPlayer = (s: string) =>
+            String(s || '')
+              .toLowerCase()
+              .replace(/[^a-z0-9]/g, '');
+
+          const sortedTrades = [...trades].sort(
+            (a, b) => Number(a['trade id'] || 0) - Number(b['trade id'] || 0)
+          );
+
+          sortedTrades.forEach((tr: any) => {
+            const lg = String(tr.lg || '').trim().toUpperCase();
+            if (simLeague === 'W' && !/^W(?:1[89]|2\d)/i.test(lg)) return;
+            if (simLeague === 'O' && !/^O0?[12345]/i.test(lg)) return;
+            if (simLeague === 'Q' && !/^Q(?:19|2\d)/i.test(lg)) return;
+            if (simLeague === 'V' && !/^V0?[123]/i.test(lg)) return;
+
+            const tA = String(tr.team || '').trim().toUpperCase();
+            const tB = String(tr.team_1 || '').trim().toUpperCase();
+            if (tA !== teamAbbrUpper && tB !== teamAbbrUpper) return;
+
+            const sentStr = tA === teamAbbrUpper ? tr.trade : tr.trade_1;
+            const recStr = tA === teamAbbrUpper ? tr.trade_1 : tr.trade;
+
+            const sentPlayers = parseTradeSidePlayers(sentStr);
+            const recPlayers = parseTradeSidePlayers(recStr);
+
+            sentPlayers.forEach((sp) => {
+              const target = normPlayer(sp.name);
+              const idx = workingRows.findIndex(
+                (r) => normPlayer(r.player_name) === target
+              );
+              if (idx !== -1) {
+                workingRows.splice(idx, 1);
+              }
+            });
+
+            recPlayers.forEach((rp) => {
+              const target = normPlayer(rp.name);
+              const exists = workingRows.some((r) => normPlayer(r.player_name) === target);
+              if (!exists) {
+                workingRows.push({
+                  roster_id: `trade-${tr['trade id'] || 'x'}-${target}`,
+                  player_name: rp.name,
+                  pos: rp.pos,
+                });
+              }
+            });
+          });
+        }
+
         // If roster rows exist, do a targeted query into league_player_database for these players
-        if (rosterRows && rosterRows.length > 0) {
-          const playerNames = rosterRows
+        if (workingRows.length > 0) {
+          const playerNames = workingRows
             .map((r: any) => String(r.player_name || '').trim())
             .filter(Boolean);
 
@@ -749,7 +820,7 @@ export default function TradesPage() {
             .select('*')
             .in('player_name', playerNames);
 
-          const finalRoster: PlayerAsset[] = rosterRows.map((r: any) => {
+          const finalRoster: PlayerAsset[] = workingRows.map((r: any) => {
             const pName = String(r.player_name || '').trim();
             const pNameLower = pName.toLowerCase();
 
@@ -845,7 +916,7 @@ export default function TradesPage() {
       setTeamBSendingPlayers([]);
       setTeamBSendingPicks([]);
     }
-  }, [teamAId, teamBId, simLeague, leagueTeams, allDrafts, standingsRows, tradedPickOwnersByAbbr]);
+  }, [teamAId, teamBId, simLeague, leagueTeams, allDrafts, standingsRows, tradedPickOwnersByAbbr, trades]);
 
   // Simulator Calculations
   const teamA = leagueTeams.find(t => String(t.team_id) === String(teamAId));
