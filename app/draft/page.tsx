@@ -700,6 +700,7 @@ export default function DraftPage() {
   // Active Team Roster & Player Ratings lookup state
   const [allYearPlayersByNorm, setAllYearPlayersByNorm] = useState<Record<string, DatabasePlayer>>({});
   const [prevSeasonDbRosters, setPrevSeasonDbRosters] = useState<Array<{ team_id: number; player_id?: any; player_name: string }>>([]);
+  const [leaguesRulesById, setLeaguesRulesById] = useState<Record<number, any>>({});
   const [rosterTeamOverrideId, setRosterTeamOverrideId] = useState<number | null>(null);
   const [rosterPosFilter, setRosterPosFilter] = useState<'ALL' | 'SKATERS' | 'GOALIES'>('ALL');
   const [showRosterCareerSeasons, setShowRosterCareerSeasons] = useState<boolean>(false);
@@ -830,6 +831,16 @@ export default function DraftPage() {
         const rawStats = statsRes.data || [];
         const rawSched = schedRes.data || [];
         setTradesRows(tradesRes.data || []);
+        const rulesMap: Record<number, any> = {};
+        rawLeagues.forEach((l: any) => {
+          const lid = Number(l.league_id);
+          if (!lid || !l.rules_json) return;
+          try {
+            rulesMap[lid] =
+              typeof l.rules_json === 'string' ? JSON.parse(l.rules_json) : l.rules_json;
+          } catch {}
+        });
+        setLeaguesRulesById(rulesMap);
 
         // Compute live standings from league_gamestats & league_schedule (same formula as /standings), falling back to league_standings
         const liveBySeasonTeam = new Map<string, { season_id: number; team_id: number; gp: number; w: number; pts: number; gf: number; ga: number; gd: number }>();
@@ -2428,7 +2439,20 @@ export default function DraftPage() {
 
   // Resolve full Roster + NHL95 1-6 Ratings for activeRosterTeam
   const activeTeamRosterData = useMemo(() => {
-    if (!activeRosterTeam) return { skaters: [], goalies: [], draftedCount: 0, avgOvr: 0, totalCount: 0 };
+    if (!activeRosterTeam) {
+      return {
+        skaters: [],
+        goalies: [],
+        draftedCount: 0,
+        avgOvr: 0,
+        totalCount: 0,
+        posStatus: {
+          G: { count: 0, max: 2 },
+          F: { count: 0, max: 5 },
+          D: { count: 0, max: 3 },
+        },
+      };
+    }
 
     const normName = (name: string) =>
       String(name || '')
@@ -2511,10 +2535,10 @@ export default function DraftPage() {
       }
     }
 
-    const skatersNames = configCode
+    const baseSkaters = configCode
       ? ((isODraft ? O_LEAGUE_SKATERS[configCode] : W_LEAGUE_SKATERS[configCode]) || [])
       : [];
-    const goaliesNames = configCode
+    const baseGoalies = configCode
       ? ((isODraft ? O_LEAGUE_GOALIES[configCode] : W_LEAGUE_GOALIES[configCode]) || [])
       : [];
     const posCounts = configCode
@@ -2524,6 +2548,92 @@ export default function DraftPage() {
           defensemen: 3
         })
       : { goalies: 2, forwards: 5, defensemen: 3 };
+
+    // Sync with confirmed League Rosters (rules_json.confirmed_rosters / free_agents) & league_trades
+    const prevIdForTeam = isODraft ? 39 : 40;
+    const candidateRules = [
+      leaguesRulesById[Number(floorLeagueId)],
+      leaguesRulesById[prevIdForTeam],
+    ].filter(Boolean);
+
+    let confirmedTeamPlayers: Array<{ playerName: string; pos: 'G' | 'F' | 'D' }> | null = null;
+    const droppedFaNorms = new Set<string>();
+    candidateRules.forEach((rObj: any) => {
+      if (!confirmedTeamPlayers && rObj?.confirmed_rosters?.[upperAbbr]?.players) {
+        confirmedTeamPlayers = rObj.confirmed_rosters[upperAbbr].players;
+      }
+      if (Array.isArray(rObj?.free_agents)) {
+        rObj.free_agents.forEach((fa: any) => {
+          const fn = normName(String(fa?.playerName || ''));
+          if (fn) droppedFaNorms.add(fn);
+        });
+      }
+    });
+
+    let skatersNames: string[] = [];
+    let goaliesNames: string[] = [];
+
+    if (confirmedTeamPlayers) {
+      (confirmedTeamPlayers as Array<{ playerName: string; pos: 'G' | 'F' | 'D' }>).forEach((cp) => {
+        if (cp.pos === 'G') goaliesNames.push(cp.playerName);
+        else skatersNames.push(cp.playerName);
+      });
+    } else {
+      const workingSkaters = [...baseSkaters].filter((n) => !droppedFaNorms.has(normName(n)));
+      const workingGoalies = [...baseGoalies].filter((n) => !droppedFaNorms.has(normName(n)));
+
+      const parseTradeSide = (tradeStr: string): Array<{ pos: 'G' | 'F' | 'D'; name: string }> => {
+        if (!tradeStr) return [];
+        return tradeStr
+          .split(',')
+          .map((p) => p.trim())
+          .filter((p) => p && !/rdpk|pick|round|\b\d{4}\b/i.test(p))
+          .map((p) => {
+            const m = p.match(/^(F|D|G|LW|RW|C|LD|RD)\s+(.+)$/i);
+            if (m) {
+              const pRaw = m[1].toUpperCase();
+              const pos: 'G' | 'F' | 'D' = pRaw === 'G' ? 'G' : pRaw.includes('D') ? 'D' : 'F';
+              return { pos, name: m[2].trim() };
+            }
+            return { pos: 'F', name: p };
+          });
+      };
+
+      const sortedTrades = [...tradesRows].sort(
+        (a, b) => Number(a['trade id'] || 0) - Number(b['trade id'] || 0)
+      );
+      sortedTrades.forEach((tr: any) => {
+        const lg = String(tr.lg || '').trim().toUpperCase();
+        if (isODraft ? !/^O0?[12345]/i.test(lg) : !/^W(?:1[89]|2\d)/i.test(lg)) return;
+        const tA = String(tr.team || '').trim().toUpperCase();
+        const tB = String(tr.team_1 || '').trim().toUpperCase();
+        if (tA !== upperAbbr && tB !== upperAbbr) return;
+
+        const sentStr = tA === upperAbbr ? tr.trade : tr.trade_1;
+        const recStr = tA === upperAbbr ? tr.trade_1 : tr.trade;
+
+        parseTradeSide(sentStr).forEach((sp) => {
+          const tn = normName(sp.name);
+          const sIdx = workingSkaters.findIndex((x) => normName(x) === tn);
+          if (sIdx !== -1) workingSkaters.splice(sIdx, 1);
+          const gIdx = workingGoalies.findIndex((x) => normName(x) === tn);
+          if (gIdx !== -1) workingGoalies.splice(gIdx, 1);
+        });
+
+        parseTradeSide(recStr).forEach((rp) => {
+          const tn = normName(rp.name);
+          if (droppedFaNorms.has(tn)) return;
+          if (rp.pos === 'G') {
+            if (!workingGoalies.some((x) => normName(x) === tn)) workingGoalies.push(rp.name);
+          } else {
+            if (!workingSkaters.some((x) => normName(x) === tn)) workingSkaters.push(rp.name);
+          }
+        });
+      });
+
+      skatersNames = workingSkaters;
+      goaliesNames = workingGoalies;
+    }
 
     interface RosterCareerSeason {
       year: number;
@@ -2753,14 +2863,23 @@ export default function DraftPage() {
     const withOvr = allRows.filter(r => r.ovr > 0);
     const avgOvr = withOvr.length > 0 ? Math.round(withOvr.reduce((s, r) => s + r.ovr, 0) / withOvr.length) : 0;
 
+    const fCount = skaters.filter(s => String(s.rolePos || '').toUpperCase() !== 'D').length;
+    const dCount = skaters.filter(s => String(s.rolePos || '').toUpperCase() === 'D').length;
+    const gCount = goalies.length;
+
     return {
       skaters,
       goalies,
       draftedCount: teamDraftedPicks.length,
       avgOvr,
-      totalCount: allRows.length
+      totalCount: allRows.length,
+      posStatus: {
+        G: { count: gCount, max: posCounts.goalies ?? 2 },
+        F: { count: fCount, max: posCounts.forwards ?? 5 },
+        D: { count: dCount, max: posCounts.defensemen ?? 3 },
+      },
     };
-  }, [activeRosterTeam, activeFloorSeasonMeta, floorLeagueId, draftTeamsList, selectedPicksForFloor, allYearPlayersByNorm, prevSeasonDbRosters, rosterCareerByNorm, rookieClassYear]);
+  }, [activeRosterTeam, activeFloorSeasonMeta, floorLeagueId, draftTeamsList, selectedPicksForFloor, allYearPlayersByNorm, prevSeasonDbRosters, rosterCareerByNorm, rookieClassYear, leaguesRulesById, tradesRows]);
 
   // Compute automated Team Needs & Career Longevity analysis for activeRosterTeam
   const activeTeamNeeds = useMemo(() => {
@@ -4751,6 +4870,48 @@ export default function DraftPage() {
                             <span>{showRosterCareerSeasons ? 'Collapse Careers' : 'Expand Careers'}</span>
                           </button>
                         </div>
+                      </div>
+
+                      {/* LEAGUE ROSTER STATUS (G / F / D OPENINGS & COMPLIANCE) */}
+                      <div className="bg-[#faf8f5] border-2 border-black px-3 py-2 font-mono flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="bg-black text-white text-[10px] font-black uppercase px-2 py-0.5 shrink-0">
+                            LEAGUE ROSTER STATUS
+                          </span>
+                          {(['G', 'F', 'D'] as const).map((posKey) => {
+                            const st = activeTeamRosterData.posStatus[posKey];
+                            const diff = st.max - st.count;
+                            const isOpen = diff > 0;
+                            const isOver = diff < 0;
+                            return (
+                              <button
+                                key={`status-${posKey}`}
+                                type="button"
+                                onClick={() => setProspectPos(posKey)}
+                                title={`Click to filter Top Available by ${posKey}`}
+                                className={`px-2 py-0.5 text-[10.5px] font-black uppercase border border-black cursor-pointer transition-colors flex items-center gap-1 ${
+                                  isOver
+                                    ? 'bg-red-600 text-white hover:bg-red-700'
+                                    : isOpen
+                                      ? 'bg-amber-300 text-black hover:bg-amber-400'
+                                      : 'bg-emerald-100 text-emerald-950 hover:bg-emerald-200'
+                                }`}
+                              >
+                                <span>{posKey}: {st.count}/{st.max}</span>
+                                <span className="text-[9.5px] opacity-90">
+                                  {isOver ? `(OVER ${Math.abs(diff)})` : isOpen ? `(NEED ${diff})` : '(FULL)'}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab('futures')}
+                          className="text-[10px] font-black uppercase underline text-blue-800 hover:text-black cursor-pointer"
+                        >
+                          Manage in League Rosters →
+                        </button>
                       </div>
 
                       {/* TEAM NEEDS & LONGEVITY SCOUTING BAR */}
