@@ -331,6 +331,7 @@ interface RosterMatrixPlayerRow {
   isOpenSlot?: boolean;
   isRetiredEmpty?: boolean;
   tradedFrom?: string;
+  draftedLabel?: string;
   replacedFrom?: string;
   isCustomEdit?: boolean;
   isBucketOverLimit?: boolean;
@@ -358,7 +359,7 @@ export default function ActiveRostersFuturesView({
   const { isLoggedIn, currentCoach, openLoginModal } = useCoachAuth();
   const [leagueType, setLeagueType] = useState<'W' | 'O'>(initialLeagueType);
   const [selectedTeamAbbr, setSelectedTeamAbbr] = useState<string>(initialTeamAbbr);
-  const [posFilter, setPosFilter] = useState<'ALL' | 'G' | 'F' | 'D' | 'OPEN'>('ALL');
+  const [posFilter, setPosFilter] = useState<'ALL' | 'G' | 'F' | 'D' | 'OPEN' | 'FA'>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [splitColumns, setSplitColumns] = useState<boolean>(false);
   const [teamsMetaByAbbr, setTeamsMetaByAbbr] = useState<
@@ -368,6 +369,7 @@ export default function ActiveRostersFuturesView({
     Record<string, Array<{ name: string; pos: 'G' | 'F' | 'D' }>>
   >({});
   const [tradesRows, setTradesRows] = useState<any[]>([]);
+  const [draftedRows, setDraftedRows] = useState<any[]>([]);
   const [leaguesRows, setLeaguesRows] = useState<any[]>([]);
   const [isSubmittingRoster, setIsSubmittingRoster] = useState<boolean>(false);
   const [submitBanner, setSubmitBanner] = useState<string | null>(null);
@@ -490,16 +492,21 @@ export default function ActiveRostersFuturesView({
     let cancelled = false;
     async function loadTeamsMeta() {
       try {
-        const [teamsRes, coachesRes, tradesRes, leaguesRes] = await Promise.all([
+        const [teamsRes, coachesRes, tradesRes, leaguesRes, draftsRes] = await Promise.all([
           supabase.from('league_teams').select('*').in('league_id', [38, 39, 40, 41]).order('league_id', { ascending: true }),
           supabase.from('league_coaches').select('coach_id, coach_name'),
           supabase.from('league_trades').select('*').order('trade id', { ascending: true }),
           supabase.from('leagues').select('league_id, league_name, status, rules_json'),
+          supabase
+            .from('league_drafts')
+            .select('league_id, team_id, round, pick_number, year, league_player_database(player_name, pos), league_teams(abbreviation)')
+            .not('player_id', 'is', null),
         ]);
 
         if (cancelled) return;
         setTradesRows(tradesRes.data || []);
         setLeaguesRows(leaguesRes.data || []);
+        setDraftedRows(draftsRes.data || []);
         const coachMap: Record<number, string> = {};
         (coachesRes.data || []).forEach((c: any) => {
           if (c.coach_id !== undefined && c.coach_id !== null) {
@@ -744,7 +751,7 @@ export default function ActiveRostersFuturesView({
     };
 
     // Build mutable per-team positional rosters starting from seasonConfig
-    type TeamSlotEntry = { name: string; pos: 'G' | 'F' | 'D'; tradedFrom?: string };
+    type TeamSlotEntry = { name: string; pos: 'G' | 'F' | 'D'; tradedFrom?: string; draftedLabel?: string };
     const rostersByTeam: Record<string, { G: TeamSlotEntry[]; F: TeamSlotEntry[]; D: TeamSlotEntry[] }> = {};
 
     orderedTeamAbbrs.forEach((abbr) => {
@@ -872,7 +879,7 @@ export default function ActiveRostersFuturesView({
       coachId: number | null,
       playerName: string,
       pos: 'G' | 'F' | 'D',
-      extras?: { isOpenSlot?: boolean; tradedFrom?: string; replacedFrom?: string; isCustomEdit?: boolean }
+      extras?: { isOpenSlot?: boolean; tradedFrom?: string; draftedLabel?: string; replacedFrom?: string; isCustomEdit?: boolean }
     ): RosterMatrixPlayerRow => {
       if (extras?.isOpenSlot) {
         const emptyYears: Record<number, number | null> = {};
@@ -961,6 +968,7 @@ export default function ActiveRostersFuturesView({
         avgOvr,
         activeYearsCount,
         tradedFrom: extras?.tradedFrom,
+        draftedLabel: extras?.draftedLabel,
         replacedFrom: extras?.replacedFrom,
         isCustomEdit: extras?.isCustomEdit,
       };
@@ -993,6 +1001,62 @@ export default function ActiveRostersFuturesView({
           teamRoster[pPos].push({ name: p.playerName, pos: pPos });
         });
       }
+
+      // Merge players drafted via /draft (league_drafts) for non-archived seasons in this leagueType
+      const persistedFaNorms = new Set<string>();
+      const targetLeagueRow = leaguesRows.find((l: any) => Number(l.league_id) === Number(targetConfirmLeagueId));
+      try {
+        const parsedR = typeof targetLeagueRow?.rules_json === 'string'
+          ? JSON.parse(targetLeagueRow.rules_json)
+          : targetLeagueRow?.rules_json;
+        if (Array.isArray(parsedR?.free_agents)) {
+          parsedR.free_agents.forEach((fa: any) => {
+            const fn = normName(String(fa?.playerName || ''));
+            if (fn) persistedFaNorms.add(fn);
+          });
+        }
+      } catch {}
+
+      draftedRows.forEach((d: any) => {
+        const lid = Number(d.league_id);
+        const yr = Number(d.year || 0);
+        if (archivedYears.has(yr)) return;
+        if (leagueType === 'W') {
+          if (lid < 41 && yr < 2014) return;
+          if (lid === 39 || (lid >= 54 && lid <= 60)) return;
+        } else {
+          if (lid !== 54 && !(lid >= 54 && lid <= 60) && (yr < 1928 || yr > 1950)) return;
+        }
+
+        const draftAbbr = String(
+          (Array.isArray(d.league_teams) ? d.league_teams[0]?.abbreviation : d.league_teams?.abbreviation) || ''
+        )
+          .trim()
+          .toUpperCase();
+        const metaTid = teamsMetaByAbbr[abbr]?.team_id;
+        const matchesTeam = draftAbbr ? draftAbbr === abbr : metaTid && Number(d.team_id) === Number(metaTid);
+        if (!matchesTeam) return;
+
+        const dbPl = Array.isArray(d.league_player_database) ? d.league_player_database[0] : d.league_player_database;
+        const dName = String(dbPl?.player_name || '').trim();
+        if (!dName || dName === '--') return;
+
+        const n = normName(dName);
+        if (persistedFaNorms.has(n)) return;
+
+        const alreadyOnTeam = (['G', 'F', 'D'] as const).some((b) =>
+          teamRoster[b].some((x) => normName(x.name) === n)
+        );
+        if (alreadyOnTeam) return;
+
+        const rawPos = String(dbPl?.pos || 'F').trim().toUpperCase();
+        const dPos: 'G' | 'F' | 'D' = rawPos === 'G' ? 'G' : rawPos.includes('D') ? 'D' : 'F';
+        teamRoster[dPos].push({
+          name: dName,
+          pos: dPos,
+          draftedLabel: d.round && d.pick_number ? `RD${d.round} #${d.pick_number}` : 'DRAFT',
+        });
+      });
 
       const targetCounts: Record<'G' | 'F' | 'D', number> = {
         G: posCounts.goalies ?? 2,
@@ -1041,6 +1105,7 @@ export default function ActiveRostersFuturesView({
           } else {
             builtRow = buildPlayerRow(slotId, abbr, teamName, meta, coachName, coachId, entry.name, bucket, {
               tradedFrom: entry.tradedFrom,
+              draftedLabel: entry.draftedLabel,
             });
           }
 
@@ -1055,7 +1120,7 @@ export default function ActiveRostersFuturesView({
     });
 
     return rows;
-  }, [seasonConfig, orderedTeamAbbrs, teamsMetaByAbbr, leagueType, playerDbMap, years, archivedYears, tradesRows, confirmedRostersByAbbr, plannerEdits, expansionDbRostersByAbbr]);
+  }, [seasonConfig, orderedTeamAbbrs, teamsMetaByAbbr, leagueType, playerDbMap, years, archivedYears, tradesRows, draftedRows, leaguesRows, targetConfirmLeagueId, confirmedRostersByAbbr, plannerEdits, expansionDbRostersByAbbr]);
 
   // Detect any teams currently over the 2 G / 5 F / 3 D compliance limits
   const nonCompliantTeams = useMemo(() => {
@@ -1099,6 +1164,28 @@ export default function ActiveRostersFuturesView({
       .filter((r) => !r.isOpenSlot && r.playerName)
       .map((r) => ({ playerName: r.playerName, pos: r.pos }));
 
+    // Collect players dropped or replaced out of this team so they are added to Free Agency
+    const activeNormSet = new Set(activePlayers.map((p) => normName(p.playerName)));
+    const droppedPlayers: Array<{ playerName: string; pos: 'G' | 'F' | 'D' }> = [];
+    Object.keys(plannerEdits.removed).forEach((sid) => {
+      if (!sid.startsWith(`${abbr}:`)) return;
+      const parts = sid.split(':');
+      const dPos = (['G', 'F', 'D'].includes(parts[1]) ? parts[1] : 'F') as 'G' | 'F' | 'D';
+      const origNorm = parts.slice(2).join(':');
+      const dbMatch = allDbPlayersList.find((p) => normName(p.name) === origNorm);
+      const dName = dbMatch?.name || origNorm;
+      if (dName && !activeNormSet.has(normName(dName))) {
+        droppedPlayers.push({ playerName: dName, pos: dPos });
+      }
+    });
+    teamRows.forEach((r) => {
+      if (r.isCustomEdit && r.replacedFrom && !r.replacedFrom.endsWith('(Ret)')) {
+        if (!activeNormSet.has(normName(r.replacedFrom))) {
+          droppedPlayers.push({ playerName: r.replacedFrom, pos: r.pos });
+        }
+      }
+    });
+
     setIsSubmittingRoster(true);
     setSubmitBanner(null);
     try {
@@ -1111,12 +1198,13 @@ export default function ActiveRostersFuturesView({
           teamAbbr: abbr,
           coachName: currentCoach.coach_name,
           players: activePlayers,
+          droppedPlayers,
         }),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || 'Failed to confirm roster');
 
-      // Update leaguesRows in-memory so the confirmed roster takes effect immediately
+      // Update leaguesRows in-memory so the confirmed roster & free agents take effect immediately
       setLeaguesRows((prev) => {
         const exists = prev.some((l: any) => Number(l.league_id) === Number(targetConfirmLeagueId));
         const updateRules = (rawRules: any) => {
@@ -1138,6 +1226,7 @@ export default function ActiveRostersFuturesView({
                 players: activePlayers,
               },
             },
+            free_agents: Array.isArray(json.freeAgents) ? json.freeAgents : parsed.free_agents,
           };
         };
 
@@ -1189,6 +1278,97 @@ export default function ActiveRostersFuturesView({
       ).length,
     [allMatrixRows, selectedTeamAbbr]
   );
+
+  // Free Agency Pool: persisted dropped free agents + locally dropped players (not currently on any active roster)
+  const freeAgencyRows = useMemo(() => {
+    const activePlayerNorms = new Set(
+      allMatrixRows.filter((r) => !r.isOpenSlot && r.playerName).map((r) => normName(r.playerName))
+    );
+    const faMap = new Map<
+      string,
+      { playerName: string; pos: 'G' | 'F' | 'D'; droppedFrom?: string; isPending?: boolean }
+    >();
+
+    const targetRow = leaguesRows.find((l: any) => Number(l.league_id) === Number(targetConfirmLeagueId));
+    try {
+      const parsed =
+        typeof targetRow?.rules_json === 'string'
+          ? JSON.parse(targetRow.rules_json)
+          : targetRow?.rules_json;
+      if (Array.isArray(parsed?.free_agents)) {
+        parsed.free_agents.forEach((fa: any) => {
+          const pName = String(fa?.playerName || '').trim();
+          const k = normName(pName);
+          if (!k || activePlayerNorms.has(k)) return;
+          const pPos = (['G', 'F', 'D'].includes(String(fa?.pos || '').toUpperCase())
+            ? String(fa.pos).toUpperCase()
+            : 'F') as 'G' | 'F' | 'D';
+          faMap.set(k, { playerName: pName, pos: pPos, droppedFrom: fa?.droppedFrom });
+        });
+      }
+    } catch {}
+
+    Object.keys(plannerEdits.removed).forEach((sid) => {
+      const parts = sid.split(':');
+      const fromAbbr = parts[0];
+      const pPos = (['G', 'F', 'D'].includes(parts[1]) ? parts[1] : 'F') as 'G' | 'F' | 'D';
+      const pNorm = parts.slice(2).join(':');
+      if (!pNorm || activePlayerNorms.has(pNorm) || faMap.has(pNorm)) return;
+      const dbMatch = allDbPlayersList.find((p) => normName(p.name) === pNorm);
+      faMap.set(pNorm, {
+        playerName: dbMatch?.name || pNorm,
+        pos: pPos,
+        droppedFrom: fromAbbr,
+        isPending: true,
+      });
+    });
+
+    allMatrixRows.forEach((r) => {
+      if (r.isCustomEdit && r.replacedFrom && !r.replacedFrom.endsWith('(Ret)')) {
+        const k = normName(r.replacedFrom);
+        if (k && !activePlayerNorms.has(k) && !faMap.has(k)) {
+          faMap.set(k, {
+            playerName: r.replacedFrom,
+            pos: r.pos,
+            droppedFrom: r.teamAbbr,
+            isPending: true,
+          });
+        }
+      }
+    });
+
+    const q = searchQuery.trim().toLowerCase();
+    return Array.from(faMap.values())
+      .map((fa) => {
+        const prefix = fa.pos === 'G' ? 'G' : 'S';
+        const matched =
+          playerDbMap.get(`${prefix}:${normName(fa.playerName)}`) ||
+          playerDbMap.get(`${prefix}:${normAlias(fa.playerName)}`);
+        const ovrByYear: Record<number, number | null> = {};
+        years.forEach((yr) => {
+          ovrByYear[yr] = matched?.ovrByYear?.[yr] ?? null;
+        });
+        const vals = Object.values(ovrByYear).filter((v): v is number => v !== null && v > 0);
+        const peakOvr = vals.length > 0 ? Math.max(...vals) : null;
+        const avgOvr = vals.length > 0 ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : null;
+        return {
+          ...fa,
+          displayPlayerName: matched?.canonicalName || fa.playerName,
+          hand: matched?.hand || 'L',
+          ovrByYear,
+          peakOvr,
+          avgOvr,
+        };
+      })
+      .filter((r) => {
+        if (!q) return true;
+        return (
+          r.displayPlayerName.toLowerCase().includes(q) ||
+          (r.droppedFrom || '').toLowerCase().includes(q)
+        );
+      })
+      .sort((a, b) => (b.peakOvr || 0) - (a.peakOvr || 0) || a.displayPlayerName.localeCompare(b.displayPlayerName));
+  }, [allMatrixRows, leaguesRows, targetConfirmLeagueId, plannerEdits, allDbPlayersList, playerDbMap, years, searchQuery]);
 
   const customEditsCount = useMemo(
     () => Object.keys(plannerEdits.removed).length + Object.keys(plannerEdits.replaced).length,
@@ -1470,6 +1650,14 @@ export default function ActiveRostersFuturesView({
                           VIA {row.tradedFrom}
                         </span>
                       )}
+                      {row.draftedLabel && (
+                        <span
+                          className="text-[9px] font-black uppercase bg-amber-200 text-amber-950 border border-amber-500 px-1 py-0 shrink-0"
+                          title={`Drafted in ${row.draftedLabel}`}
+                        >
+                          {row.draftedLabel}
+                        </span>
+                      )}
                       {row.isCustomEdit && (
                         <span
                           className="text-[9px] font-black uppercase bg-sky-100 text-sky-900 border border-sky-400 px-1 py-0 shrink-0"
@@ -1531,16 +1719,18 @@ export default function ActiveRostersFuturesView({
                         >
                           <ArrowLeftRight className="w-3 h-3" />
                         </button>
-                        {row.isBucketOverLimit && (
-                          <button
-                            type="button"
-                            onClick={() => handleRemovePlayerToOpen(row.slotId)}
-                            className="p-0.5 text-red-700 bg-red-100 hover:bg-red-200 border border-red-400 rounded-xs cursor-pointer"
-                            title={`Remove excess ${row.displayPlayerName} to become compliant`}
-                          >
-                            <X className="w-3 h-3" />
-                          </button>
-                        )}
+                        <button
+                          type="button"
+                          onClick={() => handleRemovePlayerToOpen(row.slotId)}
+                          className={
+                            row.isBucketOverLimit
+                              ? 'p-0.5 text-red-700 bg-red-100 hover:bg-red-200 border border-red-400 rounded-xs cursor-pointer'
+                              : 'opacity-40 group-hover:opacity-100 p-0.5 text-red-700 hover:bg-red-100 rounded-xs cursor-pointer transition-opacity'
+                          }
+                          title={`Drop ${row.displayPlayerName} to Free Agency`}
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
                       </>
                     )}
                   </div>
@@ -1664,7 +1854,7 @@ export default function ActiveRostersFuturesView({
 
             {/* Position Filter Buttons */}
             <div className="flex items-center border-2 border-black bg-white">
-              {(['ALL', 'G', 'F', 'D', 'OPEN'] as const).map((pos) => (
+              {(['ALL', 'G', 'F', 'D', 'OPEN', 'FA'] as const).map((pos) => (
                 <button
                   key={pos}
                   type="button"
@@ -1673,11 +1863,19 @@ export default function ActiveRostersFuturesView({
                     posFilter === pos
                       ? pos === 'OPEN'
                         ? 'bg-amber-400 text-black'
+                        : pos === 'FA'
+                        ? 'bg-emerald-700 text-white'
                         : 'bg-black text-white'
                       : 'bg-white text-black hover:bg-neutral-100'
                   }`}
                 >
-                  {pos === 'ALL' ? 'All Pos' : pos === 'OPEN' ? `Open (${openSpotsCount})` : pos}
+                  {pos === 'ALL'
+                    ? 'All Pos'
+                    : pos === 'OPEN'
+                    ? `Open (${openSpotsCount})`
+                    : pos === 'FA'
+                    ? `FA (${freeAgencyRows.length})`
+                    : pos}
                 </button>
               ))}
             </div>
@@ -1822,10 +2020,122 @@ export default function ActiveRostersFuturesView({
         </div>
       )}
 
-      {/* Spreadsheet Matrix Table(s) */}
+      {/* Spreadsheet Matrix Table(s) or Free Agency Pool */}
       {loading ? (
         <div className="bg-white border-2 border-black p-10 text-center font-sans font-bold text-sm uppercase tracking-wider animate-pulse">
           Loading League Rosters &amp; Multi-Year OVR Matrix ({years[0]}–{years[years.length - 1]})...
+        </div>
+      ) : posFilter === 'FA' ? (
+        <div className="bg-white border-2 border-black shadow-[4px_4px_0px_rgba(0,0,0,1)] overflow-x-auto">
+          {freeAgencyRows.length === 0 ? (
+            <div className="p-8 text-center font-sans font-bold text-sm uppercase text-neutral-600">
+              No dropped players in Free Agency yet. Click ✕ on any player row to drop them to Free Agency.
+            </div>
+          ) : (
+            <table
+              className="w-full table-fixed border-collapse select-text"
+              style={{ fontFamily: "'Arial Narrow', 'Roboto Condensed', 'Helvetica Neue', Arial, sans-serif" }}
+            >
+              <thead>
+                <tr className="bg-black text-white text-[12.5px] font-bold leading-none sticky top-0 z-20">
+                  <th className="bg-black border border-black w-[130px] py-1.5 px-1.5 text-center uppercase">
+                    Free Agency
+                  </th>
+                  <th className="bg-black border border-black w-[225px] py-1.5 px-2 text-left uppercase">
+                    Player
+                  </th>
+                  <th className="bg-black border border-black w-[34px] py-1.5 px-0.5 text-center">Pos</th>
+                  <th className="bg-black border border-black w-[26px] py-1.5 px-0.5 text-center">H</th>
+                  <th className="bg-neutral-900 text-amber-300 border border-black w-[38px] py-1.5 px-0.5 text-center uppercase">Peak</th>
+                  <th className="bg-neutral-900 text-cyan-300 border border-black w-[36px] py-1.5 px-0.5 text-center uppercase">Avg</th>
+                  {years.map((yr) => (
+                    <th key={yr} className="bg-black border border-black py-1.5 px-0.5 text-center font-bold tracking-tight">
+                      {yr}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {freeAgencyRows.map((fa) => (
+                  <tr key={`${fa.pos}-${fa.playerName}`} className="h-[22px] leading-none">
+                    <td className="bg-emerald-950 text-amber-300 border border-[#bdbdbd] px-1.5 py-0 text-[10px] font-black uppercase text-center truncate">
+                      {fa.droppedFrom ? `FROM ${fa.droppedFrom}` : 'FREE AGENT'}
+                      {fa.isPending ? ' *' : ''}
+                    </td>
+                    <td className="bg-white text-black border border-[#d0d0d0] px-1.5 py-0 text-[12.5px] font-semibold whitespace-nowrap align-middle">
+                      <div className="flex items-center justify-between gap-1">
+                        <Link
+                          href={`/players?q=${encodeURIComponent(fa.displayPlayerName)}`}
+                          className="hover:underline hover:text-blue-800 truncate"
+                        >
+                          {fa.displayPlayerName}
+                        </Link>
+                        {selectedTeamAbbr !== 'ALL' && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const openSlot = allMatrixRows.find(
+                                (r) => r.teamAbbr === selectedTeamAbbr && r.isOpenSlot && r.pos === fa.pos
+                              );
+                              if (!openSlot) {
+                                alert(
+                                  `No available ${fa.pos} spot on ${selectedTeamAbbr}. Drop or replace an existing ${fa.pos} first.`
+                                );
+                                return;
+                              }
+                              updatePlannerEdits((prev) => {
+                                const nextRemoved = { ...prev.removed };
+                                delete nextRemoved[openSlot.slotId];
+                                return {
+                                  removed: nextRemoved,
+                                  replaced: {
+                                    ...prev.replaced,
+                                    [openSlot.slotId]: { playerName: fa.displayPlayerName, pos: fa.pos },
+                                  },
+                                };
+                              });
+                              setPosFilter('ALL');
+                            }}
+                            className="px-1.5 py-0 text-[9.5px] font-black uppercase bg-emerald-700 hover:bg-emerald-800 text-white border border-black cursor-pointer shrink-0"
+                            title={`Sign ${fa.displayPlayerName} to ${selectedTeamAbbr}'s open ${fa.pos} spot`}
+                          >
+                            + Sign
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                    <td className="bg-black text-white border border-[#222222] text-center font-bold text-[12.5px] align-middle">
+                      {fa.pos}
+                    </td>
+                    <td className="bg-white text-black border border-[#d0d0d0] text-center font-semibold text-[12.5px] align-middle">
+                      {fa.hand}
+                    </td>
+                    <td style={getOvrHeatmapStyle(fa.peakOvr)} className="text-center text-[12.5px] font-black border border-[#bdbdbd] align-middle">
+                      {fa.peakOvr ?? '—'}
+                    </td>
+                    <td style={getOvrHeatmapStyle(fa.avgOvr)} className="text-center text-[12px] font-bold border border-[#bdbdbd] align-middle">
+                      {fa.avgOvr ?? '—'}
+                    </td>
+                    {years.map((yr) => {
+                      const ovr = fa.ovrByYear[yr];
+                      const hasOvr = ovr !== null && ovr !== undefined && ovr > 0;
+                      return (
+                        <td
+                          key={yr}
+                          style={getOvrHeatmapStyle(ovr)}
+                          className={`text-center text-[13px] font-semibold align-middle ${
+                            hasOvr ? 'border border-[#d0d0d0]/80' : 'border border-black'
+                          }`}
+                        >
+                          {hasOvr ? ovr : ''}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
         </div>
       ) : filteredRows.length === 0 ? (
         <div className="bg-white border-2 border-black p-8 text-center font-sans font-bold text-sm uppercase text-neutral-600">

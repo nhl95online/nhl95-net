@@ -19,6 +19,11 @@ export async function POST(req: NextRequest) {
     const players: Array<{ playerName: string; pos: 'G' | 'F' | 'D' }> = Array.isArray(body?.players)
       ? body.players
       : [];
+    const droppedPlayers: Array<{ playerName: string; pos: 'G' | 'F' | 'D' }> = Array.isArray(
+      body?.droppedPlayers
+    )
+      ? body.droppedPlayers
+      : [];
 
     if (!leagueId || isNaN(leagueId) || !teamId || isNaN(teamId)) {
       return NextResponse.json({ error: 'Valid leagueId and teamId are required.' }, { status: 400 });
@@ -114,9 +119,44 @@ export async function POST(req: NextRequest) {
       },
     };
 
+    const normFa = (s: string) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const activeRosterNorms = new Set(cleanPlayers.map((p) => normFa(p.playerName)));
+
+    const existingFa: Array<{ playerName: string; pos: string; droppedFrom?: string; droppedAt?: string }> =
+      Array.isArray(currentRules.free_agents) ? currentRules.free_agents : [];
+
+    const faMap = new Map<string, { playerName: string; pos: string; droppedFrom?: string; droppedAt?: string }>();
+    existingFa.forEach((fa) => {
+      const k = normFa(fa.playerName);
+      if (k && !activeRosterNorms.has(k)) {
+        faMap.set(k, fa);
+      }
+    });
+    droppedPlayers.forEach((dp) => {
+      const cleanName = String(dp.playerName || '').trim();
+      const k = normFa(cleanName);
+      if (k && !activeRosterNorms.has(k)) {
+        faMap.set(k, {
+          playerName: cleanName,
+          pos: ['G', 'F', 'D'].includes(String(dp.pos || '').toUpperCase())
+            ? String(dp.pos).toUpperCase()
+            : 'F',
+          droppedFrom: teamAbbr || String(teamId),
+          droppedAt: new Date().toISOString(),
+        });
+      }
+    });
+    const updatedFreeAgents = Array.from(faMap.values());
+
     await supabase
       .from('leagues')
-      .update({ rules_json: { ...currentRules, confirmed_rosters: confirmedRosters } })
+      .update({
+        rules_json: {
+          ...currentRules,
+          confirmed_rosters: confirmedRosters,
+          free_agents: updatedFreeAgents,
+        },
+      })
       .eq('league_id', leagueId);
 
     return NextResponse.json({
@@ -126,6 +166,7 @@ export async function POST(req: NextRequest) {
       teamAbbr,
       count: insertedRows.length,
       players: cleanPlayers,
+      freeAgents: updatedFreeAgents,
     });
   } catch (err: any) {
     return NextResponse.json({ error: err?.message || 'Failed to update roster.' }, { status: 500 });

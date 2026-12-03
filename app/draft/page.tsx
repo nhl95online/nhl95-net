@@ -1415,7 +1415,7 @@ export default function DraftPage() {
       const prevLeagueId = resolvePrevLeagueIdForYear(Number(rookieClassYear));
       const prevClassYear = Number(rookieClassYear) - 1;
 
-      const [page1Res, page2Res, prevYrPage1Res, prevYrPage2Res, prevRostersRes, prevStatsRes, prevDraftsRes] = await Promise.all([
+      const [page1Res, page2Res, prevYrPage1Res, prevYrPage2Res, prevRostersRes, prevStatsRes, prevDraftsRes, leaguesRulesRes] = await Promise.all([
         supabase
           .from('league_player_database')
           .select('player_id, player_name, pos, team_default, rookie, star_rating, ratings, player_info')
@@ -1452,6 +1452,11 @@ export default function DraftPage() {
           .from('league_drafts')
           .select('player_id, league_player_database(player_name)')
           .eq('league_id', prevLeagueId)
+          .then(r => r, () => ({ data: null, error: null })),
+        supabase
+          .from('leagues')
+          .select('league_id, rules_json')
+          .in('league_id', [Number(prevLeagueId), Number(floorLeagueId)].filter(n => !isNaN(n) && n > 0))
           .then(r => r, () => ({ data: null, error: null }))
       ]);
 
@@ -1541,8 +1546,22 @@ export default function DraftPage() {
         addRosteredPlayer(dName, d.player_id);
       });
 
+      // Include any players explicitly dropped to Free Agency from League Rosters
+      const droppedFreeAgentsNormSet = new Set<string>();
+      (leaguesRulesRes?.data || []).forEach((lr: any) => {
+        try {
+          const parsed = typeof lr.rules_json === 'string' ? JSON.parse(lr.rules_json) : lr.rules_json;
+          if (Array.isArray(parsed?.free_agents)) {
+            parsed.free_agents.forEach((fa: any) => {
+              const fn = normalizeProspectName(String(fa?.playerName || ''));
+              if (fn) droppedFreeAgentsNormSet.add(fn);
+            });
+          }
+        } catch {}
+      });
+
       // Filter & classify players in rookieClassYear:
-      // - Exclude players already on a team from the previous season
+      // - Exclude players already on a team from the previous season (unless explicitly dropped to Free Agency)
       // - Keep Rookies (rookie === true) as ROOKIE
       // - Keep unrostered veterans (rookie !== true and not on a previous-season team) and peg them as FREE AGENT
       const dedupedByNormName = new Map<string, DatabasePlayer>();
@@ -1555,15 +1574,16 @@ export default function DraftPage() {
         const alias = normalizeWithFirstNameAlias(pName);
         const pIdStr = String(p.player_id);
 
+        const isDroppedToFa = droppedFreeAgentsNormSet.has(norm) || droppedFreeAgentsNormSet.has(alias);
         const isOnPrevSeasonTeam =
           prevRosterIdsSet.has(pIdStr) ||
           prevRosterNamesSet.has(norm) ||
           prevRosterAliasSet.has(alias);
 
-        // Exclude anyone who was on a team in the previous season
-        if (isOnPrevSeasonTeam) return;
+        // Exclude anyone who was on a team in the previous season unless dropped to Free Agency
+        if (isOnPrevSeasonTeam && !isDroppedToFa) return;
 
-        const isRookie = p.rookie === true || String(p.rookie).toLowerCase() === 'true';
+        const isRookie = !isDroppedToFa && (p.rookie === true || String(p.rookie).toLowerCase() === 'true');
         const isFreeAgent = !isRookie;
         const origTeam = p.player_info?.source_team || p.team_default || '';
         const ovr = parsePlayerOvr(p.ratings) || 0;
