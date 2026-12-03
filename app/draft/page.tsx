@@ -8,7 +8,7 @@ import {
   AlertCircle, ChevronDown, ChevronRight, Layers, ArrowRight, Shield, 
   Flame, ExternalLink, RefreshCw, Send, PlusCircle, HelpCircle, Eye,
   SlidersHorizontal, Check, Award, Calendar, Star, Lock, Unlock, Timer,
-  Users, MessageSquare
+  Users, MessageSquare, X
 } from 'lucide-react';
 import { useCoachAuth } from '@/lib/coach-auth';
 import { getDraftPickValue, buildTradedPickOwnersMap, sortTeamsBestFirst } from '@/lib/draftPickValues';
@@ -2881,6 +2881,139 @@ export default function DraftPage() {
     };
   }, [activeRosterTeam, activeFloorSeasonMeta, floorLeagueId, draftTeamsList, selectedPicksForFloor, allYearPlayersByNorm, prevSeasonDbRosters, rosterCareerByNorm, rookieClassYear, leaguesRulesById, tradesRows]);
 
+  const [droppingPlayerKey, setDroppingPlayerKey] = useState<string | null>(null);
+
+  const handleDropPlayerFromDraftCentral = async (
+    playerName: string,
+    rolePos: string,
+    playerKey: string
+  ) => {
+    if (!activeRosterTeam) return;
+    if (!isLoggedIn || !currentCoach) {
+      openLoginModal('Drop Player to Free Agency');
+      return;
+    }
+    const isTeamCoach =
+      (activeRosterTeam.coach_id && Number(currentCoach.coach_id) === Number(activeRosterTeam.coach_id)) ||
+      (activeRosterTeam.coach_name &&
+        currentCoach.coach_name &&
+        activeRosterTeam.coach_name.trim().toLowerCase() === currentCoach.coach_name.trim().toLowerCase());
+
+    if (!isTeamCoach && !isUltraMagnusAdmin) {
+      alert(
+        `Only ${activeRosterTeam.coach_name || activeRosterTeam.team_name}'s coach (or UltraMagnus) can drop players from this roster.`
+      );
+      return;
+    }
+
+    const mappedPos: 'G' | 'F' | 'D' =
+      String(rolePos).toUpperCase() === 'G'
+        ? 'G'
+        : String(rolePos).toUpperCase().includes('D')
+          ? 'D'
+          : 'F';
+
+    if (
+      !window.confirm(
+        `Drop ${playerName} (${mappedPos}) from ${activeRosterTeam.team_name} to Free Agency?`
+      )
+    ) {
+      return;
+    }
+
+    const isODraft =
+      activeFloorSeasonMeta?.leagueType === 'O' ||
+      Number(floorLeagueId) === 39 ||
+      Number(floorLeagueId) >= 54;
+    const targetLeagueId = isODraft ? 39 : 40;
+    const upperAbbr = String(activeRosterTeam.abbreviation || '').trim().toUpperCase();
+    const normDrop = playerName.trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+
+    const remainingPlayers = [
+      ...activeTeamRosterData.skaters.map((s) => ({
+        playerName: s.name,
+        pos: (String(s.rolePos).toUpperCase().includes('D') ? 'D' : 'F') as 'G' | 'F' | 'D',
+      })),
+      ...activeTeamRosterData.goalies.map((g) => ({
+        playerName: g.name,
+        pos: 'G' as const,
+      })),
+    ].filter((p) => p.playerName.trim().toLowerCase().replace(/[^a-z0-9]/g, '') !== normDrop);
+
+    setDroppingPlayerKey(playerKey);
+    try {
+      const res = await fetch('/api/roster-update', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          leagueId: targetLeagueId,
+          teamId: Number(activeRosterTeam.team_id),
+          teamAbbr: upperAbbr,
+          coachName: currentCoach.coach_name,
+          players: remainingPlayers,
+          droppedPlayers: [{ playerName, pos: mappedPos }],
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || 'Failed to drop player');
+
+      setLeaguesRulesById((prev) => {
+        const cur = prev[targetLeagueId] || {};
+        return {
+          ...prev,
+          [targetLeagueId]: {
+            ...cur,
+            confirmed_rosters: {
+              ...(cur.confirmed_rosters || {}),
+              [upperAbbr]: {
+                team_id: Number(activeRosterTeam.team_id),
+                team_abbr: upperAbbr,
+                coach_name: currentCoach.coach_name,
+                updated_at: new Date().toISOString(),
+                players: remainingPlayers,
+              },
+            },
+            free_agents: Array.isArray(json.freeAgents) ? json.freeAgents : cur.free_agents,
+          },
+        };
+      });
+
+      // Immediately make dropped player available in the Draft Central Free Agents pool
+      const dbMatch =
+        allYearPlayersByNorm[normDrop] ||
+        Object.values(allYearPlayersByNorm).find(
+          (p) => p.player_name.trim().toLowerCase().replace(/[^a-z0-9]/g, '') === normDrop
+        );
+      if (dbMatch) {
+        setRookiePool((prev) => {
+          const exists = prev.some(
+            (p) => p.player_name.trim().toLowerCase().replace(/[^a-z0-9]/g, '') === normDrop
+          );
+          if (exists) return prev;
+          return [
+            {
+              ...dbMatch,
+              team_default: 'Free Agent',
+              rookie: false,
+              isFreeAgent: true,
+              prospectType: 'FREE AGENT' as const,
+            },
+            ...prev,
+          ].sort((a, b) => (b.ovr || 0) - (a.ovr || 0) || a.player_name.localeCompare(b.player_name));
+        });
+      }
+
+      setSubmitSuccessMessage(
+        `✅ Dropped ${playerName} (${mappedPos}) from ${upperAbbr} — now available in Free Agency!`
+      );
+      setTimeout(() => setSubmitSuccessMessage(null), 5000);
+    } catch (err: any) {
+      alert(`Could not drop player: ${err?.message || 'unknown error'}`);
+    } finally {
+      setDroppingPlayerKey(null);
+    }
+  };
+
   // Compute automated Team Needs & Career Longevity analysis for activeRosterTeam
   const activeTeamNeeds = useMemo(() => {
     const needs: Array<{
@@ -5078,6 +5211,19 @@ export default function DraftPage() {
                                             +{extraYearsCount} yr{extraYearsCount === 1 ? '' : 's'}
                                           </span>
                                         )}
+                                        <button
+                                          type="button"
+                                          disabled={droppingPlayerKey === player.key}
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            handleDropPlayerFromDraftCentral(player.name, player.rolePos, player.key);
+                                          }}
+                                          className="ml-auto px-1 py-0 text-[8.5px] font-mono font-black uppercase bg-red-50 hover:bg-red-600 text-red-700 hover:text-white border border-red-300 cursor-pointer shrink-0 flex items-center gap-0.5 disabled:opacity-50"
+                                          title={`Drop ${player.name} to Free Agency`}
+                                        >
+                                          <X className="w-2.5 h-2.5" />
+                                          Drop
+                                        </button>
                                       </div>
                                     </td>
                                     <td
@@ -5345,6 +5491,19 @@ export default function DraftPage() {
                                             +{extraYearsCount} yr{extraYearsCount === 1 ? '' : 's'}
                                           </span>
                                         )}
+                                        <button
+                                          type="button"
+                                          disabled={droppingPlayerKey === goalie.key}
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            handleDropPlayerFromDraftCentral(goalie.name, 'G', goalie.key);
+                                          }}
+                                          className="ml-auto px-1 py-0 text-[8.5px] font-mono font-black uppercase bg-red-50 hover:bg-red-600 text-red-700 hover:text-white border border-red-300 cursor-pointer shrink-0 flex items-center gap-0.5 disabled:opacity-50"
+                                          title={`Drop ${goalie.name} to Free Agency`}
+                                        >
+                                          <X className="w-2.5 h-2.5" />
+                                          Drop
+                                        </button>
                                       </div>
                                     </td>
                                     <td
