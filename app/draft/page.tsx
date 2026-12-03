@@ -1188,7 +1188,8 @@ export default function DraftPage() {
 
     data.forEach(d => {
       totalRowsByLeague.set(d.leagueId, (totalRowsByLeague.get(d.leagueId) || 0) + 1);
-      const isEmpty = !d.player || d.player === 'N/A' || d.player.trim() === '';
+      const isPassed = /^passed\b/i.test(String(d.transaction || '').trim());
+      const isEmpty = !isPassed && (!d.player || d.player === 'N/A' || d.player.trim() === '');
       if (isEmpty) {
         open.add(d.leagueId);
       } else {
@@ -4430,12 +4431,13 @@ export default function DraftPage() {
             {/* NHL DRAFT BROADCAST TICKER BAR (LARGE, EASY-TO-READ PICK CARDS) */}
             {/* ========================================================================= */}
             {projectedFloorRows.length > 0 && (() => {
+              const activeTickerRows = projectedFloorRows.filter(r => !isSlotPassed(r.transaction));
               const curIdx = Math.max(
                 0,
-                projectedFloorRows.findIndex(r => Number(r.pk) === Number(nextEmptyPickSlot.pk))
+                activeTickerRows.findIndex(r => Number(r.pk) === Number(nextEmptyPickSlot.pk))
               );
               const startIdx = Math.max(0, curIdx - 3);
-              const tickerSlots = projectedFloorRows.slice(startIdx, startIdx + 12);
+              const tickerSlots = activeTickerRows.slice(startIdx, startIdx + 12);
               return (
                 <div className="bg-[#111318] text-white border-2 border-black shadow-[4px_4px_0px_rgba(0,0,0,1)] overflow-hidden">
                   {/* Top Bar of Ticker */}
