@@ -587,7 +587,11 @@ export async function POST(req: NextRequest) {
             .order('draft_id', { ascending: true });
 
           if (existingLeagueRows && existingLeagueRows.length > 0) {
-            const filledRow = rowsToInsert.find(r => r.player_id !== null && r.player_id !== undefined);
+            const filledRow = rowsToInsert.find(
+              r =>
+                (r.player_id !== null && r.player_id !== undefined) ||
+                /^passed\b/i.test(String(r.transaction_type || ''))
+            );
             if (filledRow) {
               const targetExisting = existingLeagueRows.find(
                 (er: any) => Number(er.pick_number) === Number(filledRow.pick_number)

@@ -2336,11 +2336,15 @@ export default function DraftPage() {
     return projectedFloorRows.find(d => d.rd === 1 && d.pk === 1) || null;
   }, [projectedFloorRows]);
 
+  const isSlotPassed = (tx?: string | null) => /^passed\b/i.test(String(tx || '').trim());
+
   // Identify Current "On The Clock" Pick Slot
   const nextEmptyPickSlot = useMemo(() => {
     if (overridePickSlot && overridePickSlot.leagueId === floorLeagueId) return overridePickSlot;
     
-    const emptySlot = projectedFloorRows.find(d => !d.player || d.player === "N/A" || d.player.trim() === "");
+    const emptySlot = projectedFloorRows.find(
+      d => !isSlotPassed(d.transaction) && (!d.player || d.player === "N/A" || d.player.trim() === "")
+    );
     if (emptySlot) return emptySlot;
     const singleDraftRows = projectedFloorRows;
 
@@ -3341,6 +3345,7 @@ export default function DraftPage() {
       const nextSlotAfterThis = projectedFloorRows.find(
         r =>
           (r.rd > targetSlot.rd || (r.rd === targetSlot.rd && r.pk > targetSlot.pk)) &&
+          !isSlotPassed(r.transaction) &&
           (!r.player || r.player === 'N/A')
       );
 
@@ -3504,6 +3509,195 @@ export default function DraftPage() {
     } catch (err: any) {
       console.error('Submission failed:', err);
       alert(`Could not save the pick: ${err?.message || 'unknown error'}`);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // Handle Pass Pick: marks the slot as Passed (no player selected) and advances the clock
+  const handlePassPick = async () => {
+    if (draftLockStatus.isLocked) {
+      alert(
+        draftLockStatus.targetDate
+          ? `The ${activeFloorSeasonMeta?.seasonBadge} draft is locked until ${draftLockStatus.targetDate.toLocaleString()} (or until started by the Commissioner).`
+          : `The ${activeFloorSeasonMeta?.seasonBadge} draft is currently on standby and has not been started yet.`
+      );
+      return;
+    }
+    if (!isLoggedIn) {
+      openLoginModal('Draft Submissions');
+      return;
+    }
+
+    const targetSlot = nextEmptyPickSlot;
+    if (!coachMayPickNow) {
+      alert(`It is ${targetSlot.team}'s pick${targetSlot.coachName ? ` (Coach ${targetSlot.coachName})` : ''}. Only that coach can pass it.`);
+      return;
+    }
+    if (
+      !window.confirm(
+        `Pass on Round ${targetSlot.rd}, Pick #${targetSlot.pk} for ${targetSlot.team}? No player will be selected.`
+      )
+    ) {
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const nextSlotAfterThis = projectedFloorRows.find(
+        r =>
+          (r.rd > targetSlot.rd || (r.rd === targetSlot.rd && r.pk > targetSlot.pk)) &&
+          !isSlotPassed(r.transaction) &&
+          (!r.player || r.player === 'N/A')
+      );
+
+      const discordNotification = {
+        playerName: 'PASSED (No Selection)',
+        pos: '-',
+        ovr: 0,
+        teamName: targetSlot.team,
+        coachName: targetSlot.coachName || currentCoach?.coach_name || null,
+        logoUrl: targetSlot.logo || null,
+        round: targetSlot.rd,
+        pickNumber: targetSlot.pk,
+        seasonBadge: targetSlot.seasonBadge,
+        leagueType: targetSlot.leagueType || floorLeague,
+        leagueId: Number(targetSlot.leagueId || floorLeagueId),
+        transactionType: 'Passed',
+        nextOnClock: nextSlotAfterThis
+          ? {
+              team: nextSlotAfterThis.team,
+              teamId: nextSlotAfterThis.teamId,
+              coachId: nextSlotAfterThis.coachId || null,
+              coachName: nextSlotAfterThis.coachName || null,
+              discordHandle:
+                nextSlotAfterThis.coachId && coachHandlesMap.get(Number(nextSlotAfterThis.coachId))
+                  ? coachHandlesMap.get(Number(nextSlotAfterThis.coachId))
+                  : null,
+              rd: nextSlotAfterThis.rd,
+              pk: nextSlotAfterThis.pk,
+              clockWindowMinutes: Number(nextSlotAfterThis.rd) === 1 ? 10 : 5
+            }
+          : null
+      };
+
+      let savedDraftId = targetSlot.draftId;
+      if (savedDraftId) {
+        const res = await fetch('/api/draft', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'submit_pick',
+            draftId: savedDraftId,
+            updatePayload: { player_id: null, transaction_type: 'Passed' },
+            discordNotification
+          })
+        });
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.error || 'Failed to pass pick');
+      } else {
+        const rowsToInsert = projectedFloorRows.map(slot => ({
+          league_id: Number(slot.leagueId),
+          team_id: slot.teamId,
+          player_id: null,
+          round: slot.rd,
+          pick_number: slot.pk,
+          year: slot.year,
+          transaction_type: slot.rd === targetSlot.rd && slot.pk === targetSlot.pk ? 'Passed' : slot.transaction
+        }));
+        const res = await fetch('/api/draft', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'submit_pick',
+            rowsToInsert,
+            discordNotification
+          })
+        });
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.error || 'Failed to insert draft order & pass pick');
+        const insertedAll = json.data;
+        const builtAll: DraftData[] = (insertedAll || []).map((d: any) => {
+          const t = teamsMap.get(Number(d.team_id));
+          const isThisPick = Number(d.round) === targetSlot.rd && Number(d.pick_number) === targetSlot.pk;
+          return {
+            id: `draft-${d.draft_id}`,
+            draftId: Number(d.draft_id),
+            team: t?.team_name || targetSlot.team,
+            teamId: Number(d.team_id),
+            coachId: t?.coach_id || null,
+            coachName: t?.coach_name || null,
+            rd: Number(d.round),
+            pk: Number(d.pick_number),
+            player: 'N/A',
+            playerId: undefined,
+            pos: null,
+            ovr: null,
+            transaction: d.transaction_type,
+            logo: t?.logo_url || '',
+            year: Number(d.year),
+            leagueId: floorLeagueId,
+            seasonBadge: targetSlot.seasonBadge,
+            seasonName: targetSlot.seasonName,
+            leagueType: targetSlot.leagueType,
+            isSubmitted: isThisPick
+          };
+        });
+        builtAll.sort((a, b) => a.rd - b.rd || a.pk - b.pk);
+        const chosenRow = builtAll.find(b => b.rd === targetSlot.rd && b.pk === targetSlot.pk);
+        savedDraftId = chosenRow?.draftId;
+        setData(prev => [...builtAll, ...prev.filter(d => d.leagueId !== floorLeagueId)]);
+      }
+
+      const passedDraftData: DraftData = {
+        ...targetSlot,
+        draftId: savedDraftId,
+        player: 'N/A',
+        playerId: undefined,
+        pos: null,
+        ovr: null,
+        transaction: 'Passed',
+        isSubmitted: true
+      };
+
+      if (targetSlot.draftId) {
+        setData(prev => prev.map(d => (d.draftId === targetSlot.draftId ? passedDraftData : d)));
+      }
+
+      const sysChatMsg = {
+        id: `dchat_pass_${Date.now()}_${targetSlot.pk}`,
+        sender: 'WAR ROOM WIRE',
+        text: `⏭️ PICK #${targetSlot.pk} (Rd ${targetSlot.rd}): ${targetSlot.team}${
+          targetSlot.coachName ? ` (${targetSlot.coachName})` : ''
+        } PASSED (No selection).`,
+        draftBadge: targetSlot.seasonBadge,
+        isSystem: true,
+        sentAt: Date.now()
+      };
+      setDraftChatMessages(prev => [...prev.slice(-59), sysChatMsg]);
+      draftChannelRef.current?.send({
+        type: 'broadcast',
+        event: 'draft-chat',
+        payload: sysChatMsg
+      });
+      draftChannelRef.current?.send({
+        type: 'broadcast',
+        event: 'draft-pick-made',
+        payload: { newDraftRow: passedDraftData }
+      });
+
+      setSubmitSuccessMessage(
+        `⏭️ PICK PASSED: ${targetSlot.team} passed on Pick #${targetSlot.pk} (Rd ${targetSlot.rd}) for ${targetSlot.seasonBadge}.`
+      );
+      setTimeout(() => setSubmitSuccessMessage(null), 6000);
+
+      setCoachSearch('');
+      setCoachSelectedPlayer(null);
+      setCoachTransactionNote('');
+      setOverridePickSlot(null);
+    } catch (err: any) {
+      console.error('Pass pick failed:', err);
+      alert(`Could not pass the pick: ${err?.message || 'unknown error'}`);
     } finally {
       setIsSubmitting(false);
     }
@@ -4027,8 +4221,9 @@ export default function DraftPage() {
                   {/* Large Broadcast Pick Cards Row */}
                   <div className="flex items-stretch gap-3 overflow-x-auto px-4 py-3">
                     {tickerSlots.map((slot) => {
+                      const isPassed = isSlotPassed(slot.transaction);
                       const isFilled = Boolean(slot.player && slot.player !== 'N/A' && slot.player.trim() !== '');
-                      const isOnClock = !isFilled && Number(slot.pk) === Number(nextEmptyPickSlot.pk);
+                      const isOnClock = !isFilled && !isPassed && Number(slot.pk) === Number(nextEmptyPickSlot.pk);
                       const ovrHm = isFilled && slot.ovr ? getDraftOvrBadgeStyle(slot.ovr) : null;
                       return (
                         <button
@@ -4037,16 +4232,18 @@ export default function DraftPage() {
                           onClick={() => {
                             if (isFilled) {
                               setPodium(slot);
-                            } else if (isUltraMagnusAdmin) {
+                            } else if (isUltraMagnusAdmin && !isPassed) {
                               setOverridePickSlot(slot);
                             }
                           }}
                           className={`shrink-0 min-w-[270px] sm:min-w-[300px] px-4 py-3 border-2 text-left transition-all cursor-pointer flex items-center gap-3.5 ${
                             isOnClock
                               ? 'bg-amber-400 text-black border-white ring-2 ring-amber-300 shadow-[3px_3px_0px_rgba(0,0,0,1)]'
-                              : isFilled
-                                ? 'bg-[#1a202c] hover:bg-[#242c3d] text-white border-emerald-500'
-                                : 'bg-[#171920] hover:bg-[#20242e] text-neutral-200 border-neutral-700'
+                              : isPassed
+                                ? 'bg-[#1c1b18] text-neutral-300 border-amber-700/70 opacity-85'
+                                : isFilled
+                                  ? 'bg-[#1a202c] hover:bg-[#242c3d] text-white border-emerald-500'
+                                  : 'bg-[#171920] hover:bg-[#20242e] text-neutral-200 border-neutral-700'
                           }`}
                         >
                           {/* Pick Number & Round Badge */}
@@ -4054,9 +4251,11 @@ export default function DraftPage() {
                             className={`flex flex-col items-center justify-center px-2.5 py-1.5 border shrink-0 font-mono ${
                               isOnClock
                                 ? 'bg-black text-amber-300 border-black'
-                                : isFilled
-                                  ? 'bg-emerald-700 text-white border-black'
-                                  : 'bg-neutral-800 text-neutral-300 border-neutral-600'
+                                : isPassed
+                                  ? 'bg-neutral-700 text-amber-300 border-neutral-600'
+                                  : isFilled
+                                    ? 'bg-emerald-700 text-white border-black'
+                                    : 'bg-neutral-800 text-neutral-300 border-neutral-600'
                             }`}
                           >
                             <span className="text-sm sm:text-base font-black leading-none">
@@ -4082,7 +4281,7 @@ export default function DraftPage() {
                                   isOnClock ? 'text-black' : 'text-white'
                                 }`}
                               >
-                                {isFilled ? slot.player : slot.team}
+                                {isFilled ? slot.player : isPassed ? `${slot.team} — PASSED` : slot.team}
                               </div>
                               {isFilled && (
                                 <div className="flex items-center gap-1 shrink-0 font-mono">
@@ -4364,11 +4563,11 @@ export default function DraftPage() {
                           />
                         </div>
 
-                        <div className="sm:col-span-4 flex">
+                        <div className="sm:col-span-4 flex gap-1.5">
                           <button
                             type="submit"
                             disabled={isSubmitting || draftLockStatus.isLocked || !coachSelectedPlayer || !nextEmptyPickSlot.teamId || !coachMayPickNow}
-                            className="w-full bg-black text-amber-300 hover:bg-neutral-800 disabled:opacity-40 disabled:cursor-not-allowed border-2 border-black py-2 px-3 text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                            className="flex-1 bg-black text-amber-300 hover:bg-neutral-800 disabled:opacity-40 disabled:cursor-not-allowed border-2 border-black py-2 px-3 text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer"
                           >
                             {draftLockStatus.isLocked ? (
                               <>
@@ -4390,6 +4589,15 @@ export default function DraftPage() {
                                 </span>
                               </>
                             )}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handlePassPick}
+                            disabled={isSubmitting || draftLockStatus.isLocked || !nextEmptyPickSlot.teamId || !coachMayPickNow}
+                            className="bg-neutral-200 hover:bg-red-100 text-black disabled:opacity-40 disabled:cursor-not-allowed border-2 border-black py-2 px-2.5 text-xs font-black uppercase tracking-wider transition-all cursor-pointer shrink-0"
+                            title={`Pass on Pick #${nextEmptyPickSlot.pk} (select no player)`}
+                          >
+                            Pass
                           </button>
                         </div>
                       </div>
