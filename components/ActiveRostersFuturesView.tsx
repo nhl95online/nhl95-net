@@ -468,18 +468,16 @@ export default function ActiveRostersFuturesView({
 
   const orderedTeamAbbrs = useMemo(() => {
     const codesObj = seasonConfig.teamCodes || {};
-    const base = Object.keys(codesObj)
-      .sort((a, b) => Number(a) - Number(b))
-      .map((k) => codesObj[k]);
+    const base = Object.values(codesObj).map((c) => String(c));
 
     if (leagueType === 'W') {
       const baseSet = new Set(base);
-      const expansionAbbrs = Object.keys(teamsMetaByAbbr)
-        .filter((abbr) => !baseSet.has(abbr) && (abbr === 'BKN' || abbr === 'SUN' || teamsMetaByAbbr[abbr]?.league_id === 41))
-        .sort();
-      return [...base, ...expansionAbbrs];
+      const expansionAbbrs = Object.keys(teamsMetaByAbbr).filter(
+        (abbr) => !baseSet.has(abbr) && (abbr === 'BKN' || abbr === 'SUN' || teamsMetaByAbbr[abbr]?.league_id === 41)
+      );
+      return [...base, ...expansionAbbrs].sort((a, b) => a.localeCompare(b));
     }
-    return base;
+    return [...base].sort((a, b) => a.localeCompare(b));
   }, [seasonConfig, leagueType, teamsMetaByAbbr]);
 
   useEffect(() => {
