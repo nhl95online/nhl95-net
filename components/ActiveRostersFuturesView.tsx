@@ -1292,14 +1292,17 @@ export default function ActiveRostersFuturesView({
     [allMatrixRows, selectedTeamAbbr]
   );
 
-  // Free Agency Pool: persisted dropped free agents + locally dropped players (not currently on any active roster)
+  // Free Agency Pool: persisted dropped free agents + locally dropped players + all undrafted rookies & unsigned players (not currently on any active roster)
   const freeAgencyRows = useMemo(() => {
     const activePlayerNorms = new Set(
       allMatrixRows.filter((r) => !r.isOpenSlot && r.playerName).map((r) => normName(r.playerName))
     );
+    const activePlayerAliasNorms = new Set(
+      allMatrixRows.filter((r) => !r.isOpenSlot && r.playerName).map((r) => normAlias(r.playerName))
+    );
     const faMap = new Map<
       string,
-      { playerName: string; pos: 'G' | 'F' | 'D'; droppedFrom?: string; isPending?: boolean }
+      { playerName: string; pos: 'G' | 'F' | 'D'; droppedFrom?: string; isPending?: boolean; isRookie?: boolean }
     >();
 
     const faCandidateIds = new Set<number>([
@@ -1319,7 +1322,7 @@ export default function ActiveRostersFuturesView({
             parsed.free_agents.forEach((fa: any) => {
               const pName = String(fa?.playerName || '').trim();
               const k = normName(pName);
-              if (!k || activePlayerNorms.has(k)) return;
+              if (!k || activePlayerNorms.has(k) || activePlayerAliasNorms.has(normAlias(pName))) return;
               const pPos = (['G', 'F', 'D'].includes(String(fa?.pos || '').toUpperCase())
                 ? String(fa.pos).toUpperCase()
                 : 'F') as 'G' | 'F' | 'D';
@@ -1332,7 +1335,7 @@ export default function ActiveRostersFuturesView({
     dbFreeAgentsRows.forEach((fa: any) => {
       const pName = String(fa?.player_name || '').trim();
       const k = normName(pName);
-      if (!k || activePlayerNorms.has(k)) return;
+      if (!k || activePlayerNorms.has(k) || activePlayerAliasNorms.has(normAlias(pName))) return;
       const pPos = (['G', 'F', 'D'].includes(String(fa?.pos || '').toUpperCase())
         ? String(fa.pos).toUpperCase()
         : 'F') as 'G' | 'F' | 'D';
@@ -1366,6 +1369,26 @@ export default function ActiveRostersFuturesView({
           });
         }
       }
+    });
+
+    // Also include all undrafted rookies and unsigned players with ratings in the active season year
+    const activeYr = years[0];
+    allDbPlayersList.forEach((dbP) => {
+      const k = normName(dbP.name);
+      const ak = normAlias(dbP.name);
+      if (!k || activePlayerNorms.has(k) || activePlayerAliasNorms.has(ak) || faMap.has(k)) return;
+      const prefix = dbP.pos === 'G' ? 'G' : 'S';
+      const matched =
+        playerDbMap.get(`${prefix}:${k}`) ||
+        playerDbMap.get(`${prefix}:${ak}`);
+      if (!matched) return;
+      if (activeYr && !(Number(matched.ovrByYear?.[activeYr] || 0) > 0)) return;
+      const hadPriorYear = activeYr ? Number(matched.ovrByYear?.[activeYr - 1] || 0) > 0 : false;
+      faMap.set(k, {
+        playerName: dbP.name,
+        pos: dbP.pos,
+        isRookie: !hadPriorYear,
+      });
     });
 
     const q = searchQuery.trim().toLowerCase();
@@ -1710,16 +1733,6 @@ export default function ActiveRostersFuturesView({
                   )}
 
                   <div className="flex items-center gap-0.5 shrink-0">
-                    {row.isCustomEdit && (
-                      <button
-                        type="button"
-                        onClick={() => handleRestoreSlot(row.slotId)}
-                        className="p-0.5 text-neutral-600 hover:text-black hover:bg-neutral-200 rounded-xs cursor-pointer"
-                        title={row.replacedFrom ? `Restore ${row.replacedFrom}` : 'Restore slot'}
-                      >
-                        <Undo2 className="w-3 h-3" />
-                      </button>
-                    )}
                     {row.isOpenSlot ? (
                       <button
                         type="button"
@@ -2055,9 +2068,14 @@ export default function ActiveRostersFuturesView({
         </div>
       ) : posFilter === 'FA' ? (
         <div className="bg-white border-2 border-black shadow-[4px_4px_0px_rgba(0,0,0,1)] overflow-x-auto">
+          {selectedTeamAbbr === 'ALL' && (
+            <div className="bg-amber-100 border-b-2 border-black px-3 py-1.5 text-[11px] font-sans font-bold uppercase text-amber-950">
+              Select a team from the Team filter above to + Sign any Free Agent or undrafted Rookie directly to an open roster spot.
+            </div>
+          )}
           {freeAgencyRows.length === 0 ? (
             <div className="p-8 text-center font-sans font-bold text-sm uppercase text-neutral-600">
-              No dropped players in Free Agency yet. Click ✕ on any player row to drop them to Free Agency.
+              No available Free Agents or undrafted Rookies match your search.
             </div>
           ) : (
             <table
@@ -2087,7 +2105,7 @@ export default function ActiveRostersFuturesView({
                 {freeAgencyRows.map((fa) => (
                   <tr key={`${fa.pos}-${fa.playerName}`} className="h-[22px] leading-none">
                     <td className="bg-emerald-950 text-amber-300 border border-[#bdbdbd] px-1.5 py-0 text-[10px] font-black uppercase text-center truncate">
-                      {fa.droppedFrom ? `FROM ${fa.droppedFrom}` : 'FREE AGENT'}
+                      {fa.droppedFrom ? `FROM ${fa.droppedFrom}` : fa.isRookie ? 'ROOKIE FA' : 'FREE AGENT'}
                       {fa.isPending ? ' *' : ''}
                     </td>
                     <td className="bg-white text-black border border-[#d0d0d0] px-1.5 py-0 text-[12.5px] font-semibold whitespace-nowrap align-middle">
