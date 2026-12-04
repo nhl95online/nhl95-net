@@ -622,8 +622,8 @@ function CardAttribute({ label, value }: { label: string; value: any }) {
 export default function DraftPage() {
   const { isLoggedIn, currentCoach, openLoginModal } = useCoachAuth();
   
-  // Top-Level Mode: 'floor' (Draft Central), 'past' (Past Drafts Archive), 'capital' (Draft Capital), 'futures' (Active Rosters & Futures)
-  const [activeTab, setActiveTab] = useState<'floor' | 'past' | 'capital' | 'prospects' | 'futures'>('floor');
+  // Top-Level Mode: 'floor' (Draft Central), 'past' (Past Drafts Archive), 'capital' (Draft Capital), 'waivers' (Post-Draft Waivers), 'futures' (Active Rosters & Futures)
+  const [activeTab, setActiveTab] = useState<'floor' | 'past' | 'capital' | 'prospects' | 'waivers' | 'futures'>('floor');
 
   // Core Data
   const [data, setData] = useState<DraftData[]>([]);
@@ -739,9 +739,18 @@ export default function DraftPage() {
     >
   >({});
 
-  // Draft order generator (draft rounds worst -> best, waiver rounds best -> worst)
+  // Draft order generator (draft rounds worst -> best; waivers moved to dedicated Waivers tab)
   const [draftRoundsInput, setDraftRoundsInput] = useState(2);
-  const [waiverRoundsInput, setWaiverRoundsInput] = useState(3);
+  const [waiverRoundsInput, setWaiverRoundsInput] = useState(0);
+  const [waiverOrderMode, setWaiverOrderMode] = useState<'BEST_FIRST' | 'WORST_FIRST'>('BEST_FIRST');
+  const [waiverPriorityOffset, setWaiverPriorityOffset] = useState<number>(0);
+  const [claimingWaiverPlayerId, setClaimingWaiverPlayerId] = useState<string | null>(null);
+  const [waiverSearch, setWaiverSearch] = useState<string>('');
+  const [waiverPosFilter, setWaiverPosFilter] = useState<string>('ALL');
+  const [waiverTypeFilter, setWaiverTypeFilter] = useState<'ALL' | 'DROPPED_FA' | 'FREE_AGENT' | 'ROOKIE'>('ALL');
+  const [waiverSortCol, setWaiverSortCol] = useState<string>('OVR');
+  const [waiverSortDir, setWaiverSortDir] = useState<'asc' | 'desc'>('desc');
+  const [selectedWaiverTeamId, setSelectedWaiverTeamId] = useState<number | null>(null);
   const [isGeneratingOrder, setIsGeneratingOrder] = useState(false);
   const [tradesRows, setTradesRows] = useState<any[]>([]);
   const [pickOwnerOverrides, setPickOwnerOverrides] = useState<Record<string, number>>({});
@@ -2323,7 +2332,7 @@ export default function DraftPage() {
     }
 
     const draftRounds = Math.max(1, Math.floor(Number(draftRoundsInput)) || 2);
-    const waiverRounds = Math.max(0, Math.floor(Number(waiverRoundsInput)) || 3);
+    const waiverRounds = Math.max(0, Math.floor(Number(waiverRoundsInput)) || 0);
     const slotYear = meta?.year || 2014;
     const sBadge = (meta as any)?.seasonBadge || (meta as any)?.badge || `Season ${targetLeagueId}`;
     const sName = (meta as any)?.seasonName || (meta as any)?.name || `Season ${targetLeagueId}`;
@@ -2387,9 +2396,14 @@ export default function DraftPage() {
     return out;
   }, [teamsMap, seasons, standingsRows, data, draftRoundsInput, waiverRoundsInput, pickOwnerOverrides, tradedPickOwnersByAbbr]);
 
-  // Auto-computed draft order (from standings & teams of the active/previous season) merged with any persisted DB rows for this draft
+  // Auto-computed draft order (from standings & teams of the active/previous season) merged with any persisted DB rows for this draft (excluding waiver rows)
   const projectedFloorRows = useMemo<DraftData[]>(() => {
-    const rawExisting = data.filter(d => d.leagueId === floorLeagueId);
+    const draftRounds = Math.max(1, Math.floor(Number(draftRoundsInput)) || 2);
+    const isWaiverRow = (row: DraftData) =>
+      /^waiver/i.test(String(row.transaction || '').trim()) ||
+      (row.rd > draftRounds && (!row.player || row.player === 'N/A' || row.player.trim() === ''));
+
+    const rawExisting = data.filter(d => d.leagueId === floorLeagueId && !isWaiverRow(d));
     // Deduplicate by pick_number (pk), preferring any row with a selected player
     const byPk = new Map<number, DraftData>();
     rawExisting.forEach(row => {
@@ -2411,7 +2425,7 @@ export default function DraftPage() {
       }
     });
     return merged.sort((a, b) => a.pk - b.pk);
-  }, [data, floorLeagueId, buildDraftSlotsForLeague]);
+  }, [data, floorLeagueId, buildDraftSlotsForLeague, draftRoundsInput]);
 
   // Selected picks already made in the active draft on the floor
   const selectedPicksForFloor = useMemo<DraftData[]>(() => {
@@ -3118,6 +3132,337 @@ export default function DraftPage() {
       alert(`Could not drop player: ${err?.message || 'unknown error'}`);
     } finally {
       setDroppingPlayerKey(null);
+    }
+  };
+
+  // Dedicated Waivers Tab: Waiver Priority Order + Available Players Remaining After Draft
+  const waiverPriorityTeams = useMemo(() => {
+    const targetLeagueId = Number(floorLeagueId) || (floorLeague === 'O' ? 39 : 40);
+    const targetType = floorLeague === 'O' ? 'O' : 'W';
+    const teamIds = draftTeamsList.map((t) => Number(t.team_id)).filter(Boolean);
+    if (teamIds.length === 0) return [];
+
+    const hasPlayedGames = (rows: any[]) =>
+      rows.some((r: any) => Number(r.gp || 0) > 0 || Number(r.wins || 0) > 0 || Number(r.losses || 0) > 0);
+
+    let seasonStandings = standingsRows.filter((s: any) => Number(s.season_id) === targetLeagueId);
+    if (!hasPlayedGames(seasonStandings)) {
+      const candidateSeasons = seasons
+        .filter((s) => s.leagueType === targetType && Number(s.leagueId) <= targetLeagueId)
+        .sort((a, b) => Number(b.leagueId) - Number(a.leagueId));
+      for (const cs of candidateSeasons) {
+        const rows = standingsRows.filter((s: any) => Number(s.season_id) === Number(cs.leagueId));
+        if (hasPlayedGames(rows)) {
+          seasonStandings = rows;
+          break;
+        }
+      }
+    }
+
+    const standingByTeam = new Map<number, any>(seasonStandings.map((s: any) => [Number(s.team_id), s]));
+    const baseIds = sortTeamsBestFirst(teamIds, standingByTeam);
+    const orderedIds = waiverOrderMode === 'WORST_FIRST' ? [...baseIds].reverse() : baseIds;
+
+    const offset = orderedIds.length > 0 ? ((waiverPriorityOffset % orderedIds.length) + orderedIds.length) % orderedIds.length : 0;
+    const rotatedIds = [...orderedIds.slice(offset), ...orderedIds.slice(0, offset)];
+
+    const teamById = new Map<number, TeamInfo>(draftTeamsList.map((t) => [Number(t.team_id), t]));
+    const isODraft = targetType === 'O';
+    const curConfirmedMap = leaguesRulesById[targetLeagueId]?.confirmed_rosters || {};
+    const prevSeasonForTeam = seasons
+      .filter((s) => s.leagueType === targetType && Number(s.leagueId) < targetLeagueId)
+      .sort((a, b) => Number(b.leagueId) - Number(a.leagueId))[0];
+    const prevIdForTeam = prevSeasonForTeam ? Number(prevSeasonForTeam.leagueId) : isODraft ? 39 : 40;
+    const prevConfirmedMap = leaguesRulesById[prevIdForTeam]?.confirmed_rosters || {};
+
+    return rotatedIds
+      .map((tid, idx) => {
+        const team = teamById.get(tid);
+        if (!team) return null;
+        const abbr = String(team.abbreviation || '').toUpperCase();
+        const confirmedPlayers =
+          curConfirmedMap?.[abbr]?.players || prevConfirmedMap?.[abbr]?.players || null;
+
+        let gCount = 0;
+        let fCount = 0;
+        let dCount = 0;
+        const seenNorms = new Set<string>();
+        const normP = (n: string) =>
+          String(n || '')
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .trim()
+            .toLowerCase()
+            .replace(/[^a-z0-9]/g, '');
+
+        if (Array.isArray(confirmedPlayers) && confirmedPlayers.length > 0) {
+          confirmedPlayers.forEach((cp: any) => {
+            const np = normP(cp?.playerName || cp?.name || '');
+            if (!np || seenNorms.has(np)) return;
+            seenNorms.add(np);
+            const p = String(cp?.pos || 'F').toUpperCase();
+            if (p === 'G') gCount += 1;
+            else if (p === 'D') dCount += 1;
+            else fCount += 1;
+          });
+        } else {
+          const goalies = ((isODraft ? O_LEAGUE_GOALIES[abbr] : W_LEAGUE_GOALIES[abbr]) || []) as string[];
+          const skaters = ((isODraft ? O_LEAGUE_SKATERS[abbr] : W_LEAGUE_SKATERS[abbr]) || []) as string[];
+          goalies.forEach((n) => {
+            const np = normP(n);
+            if (!np || seenNorms.has(np)) return;
+            seenNorms.add(np);
+            gCount += 1;
+          });
+          skaters.forEach((n) => {
+            const np = normP(n);
+            if (!np || seenNorms.has(np)) return;
+            seenNorms.add(np);
+            const posFromDb = String(allYearPlayersByNorm[np]?.pos || 'F').toUpperCase();
+            if (posFromDb === 'G') gCount += 1;
+            else if (posFromDb === 'D') dCount += 1;
+            else fCount += 1;
+          });
+        }
+
+        // Include drafted picks already made on this floor
+        selectedPicksForFloor
+          .filter((p) => Number(p.teamId) === tid && p.player && p.player !== '--')
+          .forEach((p) => {
+            const np = normP(p.player);
+            if (!np || seenNorms.has(np)) return;
+            seenNorms.add(np);
+            const posFromDb = String(allYearPlayersByNorm[np]?.pos || 'F').toUpperCase();
+            if (posFromDb === 'G') gCount += 1;
+            else if (posFromDb === 'D') dCount += 1;
+            else fCount += 1;
+          });
+
+        const totalCount = gCount + fCount + dCount;
+        const openG = Math.max(0, 2 - gCount);
+        const openF = Math.max(0, 5 - fCount);
+        const openD = Math.max(0, 3 - dCount);
+        const openTotal = Math.max(0, 10 - totalCount);
+        const standing = standingByTeam.get(tid);
+
+        return {
+          priorityRank: idx + 1,
+          team,
+          gCount,
+          fCount,
+          dCount,
+          totalCount,
+          openG,
+          openF,
+          openD,
+          openTotal,
+          standing,
+        };
+      })
+      .filter(Boolean) as Array<{
+      priorityRank: number;
+      team: TeamInfo;
+      gCount: number;
+      fCount: number;
+      dCount: number;
+      totalCount: number;
+      openG: number;
+      openF: number;
+      openD: number;
+      openTotal: number;
+      standing: any;
+    }>;
+  }, [
+    floorLeagueId,
+    floorLeague,
+    draftTeamsList,
+    standingsRows,
+    seasons,
+    waiverOrderMode,
+    waiverPriorityOffset,
+    leaguesRulesById,
+    selectedPicksForFloor,
+    allYearPlayersByNorm,
+  ]);
+
+  const waiverClaimTeam = useMemo(() => {
+    if (waiverPriorityTeams.length === 0) return null;
+    if (selectedWaiverTeamId) {
+      const found = waiverPriorityTeams.find((w) => Number(w.team.team_id) === Number(selectedWaiverTeamId));
+      if (found) return found;
+    }
+    return waiverPriorityTeams[0];
+  }, [waiverPriorityTeams, selectedWaiverTeamId]);
+
+  const waiverAvailableRows = useMemo(() => {
+    const q = waiverSearch.toLowerCase().trim();
+    const filtered = availableRookies.filter((p) => {
+      if (waiverTypeFilter === 'DROPPED_FA' && !p.isDroppedFa) return false;
+      if (waiverTypeFilter === 'FREE_AGENT' && !p.isFreeAgent) return false;
+      if (waiverTypeFilter === 'ROOKIE' && p.isFreeAgent) return false;
+      if (waiverPosFilter !== 'ALL' && p.pos !== waiverPosFilter) return false;
+      if (q) {
+        const hay = `${p.player_name} ${p.pos} ${p.team_default} ${p.orig_nhl_team || ''} ${p.prospectType || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+    return [...filtered].sort((a, b) => {
+      const dir = waiverSortDir === 'asc' ? 1 : -1;
+      if (waiverSortCol === 'PLAYER') return a.player_name.localeCompare(b.player_name) * dir;
+      if (waiverSortCol === 'TYPE') {
+        const ta = a.isDroppedFa ? 'Dropped FA' : a.isFreeAgent ? 'Free Agent' : 'Rookie';
+        const tb = b.isDroppedFa ? 'Dropped FA' : b.isFreeAgent ? 'Free Agent' : 'Rookie';
+        return ta.localeCompare(tb) * dir || (b.ovr || 0) - (a.ovr || 0);
+      }
+      if (waiverSortCol === 'POS') return a.pos.localeCompare(b.pos) * dir || (b.ovr || 0) - (a.ovr || 0);
+      if (waiverSortCol === 'SH') {
+        const sa = String(a.player_info?.SH || a.ratings?.SH || '');
+        const sb = String(b.player_info?.SH || b.ratings?.SH || '');
+        return sa.localeCompare(sb) * dir || (b.ovr || 0) - (a.ovr || 0);
+      }
+      return ((a.ovr || 0) - (b.ovr || 0)) * dir || a.player_name.localeCompare(b.player_name);
+    });
+  }, [availableRookies, waiverSearch, waiverPosFilter, waiverTypeFilter, waiverSortCol, waiverSortDir]);
+
+  const handleToggleWaiverSort = (col: string) => {
+    if (waiverSortCol === col) {
+      setWaiverSortDir((prev) => (prev === 'desc' ? 'asc' : 'desc'));
+    } else {
+      setWaiverSortCol(col);
+      setWaiverSortDir(col === 'PLAYER' || col === 'TYPE' || col === 'POS' || col === 'SH' ? 'asc' : 'desc');
+    }
+  };
+
+  const handlePassWaiverPriority = () => {
+    if (waiverPriorityTeams.length === 0) return;
+    setWaiverPriorityOffset((prev) => (prev + 1) % waiverPriorityTeams.length);
+    setSelectedWaiverTeamId(null);
+  };
+
+  const handleWaiverClaim = async (player: DatabasePlayer) => {
+    if (!waiverClaimTeam) return;
+    if (!isLoggedIn || !currentCoach) {
+      alert('Please log in as a coach before claiming a player off waivers.');
+      return;
+    }
+
+    const targetTeam = waiverClaimTeam.team;
+    const upperAbbr = String(targetTeam.abbreviation || '').toUpperCase();
+    const targetLeagueId = Number(floorLeagueId) || (floorLeague === 'O' ? 39 : 40);
+    const mappedPos: 'G' | 'F' | 'D' =
+      player.pos === 'G' ? 'G' : player.pos === 'D' ? 'D' : 'F';
+
+    const confirmMsg = `Claim ${player.player_name} (${mappedPos}, OVR ${player.ovr}) off waivers for ${upperAbbr} (#${waiverClaimTeam.priorityRank} Waiver Priority) and permanently add to League Rosters?`;
+    if (!window.confirm(confirmMsg)) return;
+
+    const normP = (n: string) =>
+      String(n || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, '');
+
+    const targetNorm = normP(player.player_name);
+    const isODraft = floorLeague === 'O';
+    const curConfirmedMap = leaguesRulesById[targetLeagueId]?.confirmed_rosters || {};
+    const prevSeason = seasons
+      .filter((s) => s.leagueType === (isODraft ? 'O' : 'W') && Number(s.leagueId) < targetLeagueId)
+      .sort((a, b) => Number(b.leagueId) - Number(a.leagueId))[0];
+    const prevId = prevSeason ? Number(prevSeason.leagueId) : isODraft ? 39 : 40;
+    const baseConfirmed = curConfirmedMap?.[upperAbbr]?.players || leaguesRulesById[prevId]?.confirmed_rosters?.[upperAbbr]?.players;
+
+    const existingList: Array<{ playerName: string; pos: 'G' | 'F' | 'D' }> = [];
+    const seen = new Set<string>();
+    const pushIfNew = (name: string, pos: 'G' | 'F' | 'D') => {
+      const k = normP(name);
+      if (!k || seen.has(k)) return;
+      seen.add(k);
+      existingList.push({ playerName: name, pos });
+    };
+
+    if (Array.isArray(baseConfirmed) && baseConfirmed.length > 0) {
+      baseConfirmed.forEach((cp: any) => {
+        const p = String(cp?.pos || 'F').toUpperCase();
+        pushIfNew(String(cp?.playerName || cp?.name || ''), p === 'G' ? 'G' : p === 'D' ? 'D' : 'F');
+      });
+    } else {
+      const goalies = ((isODraft ? O_LEAGUE_GOALIES[upperAbbr] : W_LEAGUE_GOALIES[upperAbbr]) || []) as string[];
+      const skaters = ((isODraft ? O_LEAGUE_SKATERS[upperAbbr] : W_LEAGUE_SKATERS[upperAbbr]) || []) as string[];
+      goalies.forEach((n) => pushIfNew(n, 'G'));
+      skaters.forEach((n) => {
+        const dbPos = String(allYearPlayersByNorm[normP(n)]?.pos || 'F').toUpperCase();
+        pushIfNew(n, dbPos === 'G' ? 'G' : dbPos === 'D' ? 'D' : 'F');
+      });
+    }
+
+    if (seen.has(targetNorm)) {
+      alert(`${player.player_name} is already on ${upperAbbr}'s roster.`);
+      return;
+    }
+
+    const updatedPlayers = [...existingList, { playerName: player.player_name, pos: mappedPos }];
+    const coachForTeam = targetTeam.coach_name || currentCoach.coach_name;
+
+    setClaimingWaiverPlayerId(String(player.player_id));
+    try {
+      const res = await fetch('/api/roster-update', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          leagueId: targetLeagueId,
+          teamId: Number(targetTeam.team_id),
+          teamAbbr: upperAbbr,
+          coachName: coachForTeam,
+          players: updatedPlayers,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || 'Failed to claim player off waivers');
+
+      setLeaguesRulesById((prev) => {
+        const cur = prev[targetLeagueId] || {};
+        return {
+          ...prev,
+          [targetLeagueId]: {
+            ...cur,
+            confirmed_rosters: {
+              ...(cur.confirmed_rosters || {}),
+              [upperAbbr]: {
+                team_id: Number(targetTeam.team_id),
+                team_abbr: upperAbbr,
+                coach_name: coachForTeam,
+                updated_at: new Date().toISOString(),
+                players: updatedPlayers,
+              },
+            },
+            free_agents: Array.isArray(json.freeAgents)
+              ? json.freeAgents
+              : (cur.free_agents || []).filter((fa: any) => normP(fa?.playerName || fa?.player_name || '') !== targetNorm),
+          },
+        };
+      });
+
+      // Remove claimed player from local available rookie/FA pool
+      setRookiePool((prev) =>
+        prev.filter((rp) => normP(rp.player_name) !== targetNorm)
+      );
+
+      // Advance waiver priority if the #1 team made the claim
+      if (waiverClaimTeam.priorityRank === 1 && waiverPriorityTeams.length > 0) {
+        setWaiverPriorityOffset((prev) => (prev + 1) % waiverPriorityTeams.length);
+      }
+      setSelectedWaiverTeamId(null);
+
+      setSubmitSuccessMessage(
+        `✅ Waiver Claim: ${upperAbbr} claimed ${player.player_name} (${mappedPos}) — permanently added to League Rosters!`
+      );
+      setTimeout(() => setSubmitSuccessMessage(null), 5000);
+    } catch (err: any) {
+      alert(`Could not claim player: ${err?.message || 'unknown error'}`);
+    } finally {
+      setClaimingWaiverPlayerId(null);
     }
   };
 
@@ -4472,6 +4817,18 @@ export default function DraftPage() {
               >
                 <Users className="w-3.5 h-3.5" />
                 League Rosters
+              </button>
+
+              <button
+                onClick={() => { setActiveTab('waivers'); setShowCapital(false); }}
+                className={`px-3.5 py-1.5 text-xs font-black uppercase border-2 border-black transition-all cursor-pointer flex items-center gap-1.5 ${
+                  activeTab === 'waivers'
+                    ? 'bg-black text-amber-300 shadow-[2px_2px_0px_rgba(0,0,0,1)]'
+                    : 'bg-amber-50 text-amber-950 hover:bg-amber-100'
+                }`}
+              >
+                <Timer className="w-3.5 h-3.5" />
+                Waivers ({availableRookies.length})
               </button>
             </div>
           </div>
@@ -7367,6 +7724,362 @@ export default function DraftPage() {
               </div>
             </div>
 
+          </div>
+        )}
+
+        {activeTab === 'waivers' && (
+          <div className="space-y-6 animate-fade-in">
+            {/* Waivers Header & Controls */}
+            <div className="bg-slate-900/60 border border-emerald-500/20 rounded-2xl p-6 backdrop-blur-sm">
+              <div className="flex flex-wrap items-center justify-between gap-4 mb-5">
+                <div>
+                  <div className="flex items-center gap-2.5">
+                    <span className="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[10px] font-black uppercase tracking-widest">
+                      Post-Draft Waivers
+                    </span>
+                    <span className="text-xs font-mono text-slate-400">
+                      {floorLeague === 'O' ? 'O League' : 'W League'} • Season {activeFloorSeasonMeta?.seasonBadge || floorLeagueId}
+                    </span>
+                  </div>
+                  <h2 className="text-2xl font-display font-black uppercase tracking-tight text-white mt-1.5">
+                    Waiver Wire &amp; Priority Order
+                  </h2>
+                  <p className="text-xs text-slate-400 mt-1">
+                    All undrafted Rookies, Free Agents, and Released players remaining after the draft roll into Waivers. Claiming a player permanently adds them to that team&apos;s League Roster.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="inline-flex rounded-xl bg-slate-950 border border-white/10 p-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setWaiverOrderMode('BEST_FIRST');
+                        setWaiverPriorityOffset(0);
+                        setSelectedWaiverTeamId(null);
+                      }}
+                      className={`px-3 py-1.5 rounded-lg text-[11px] font-black uppercase tracking-wider transition-all ${
+                        waiverOrderMode === 'BEST_FIRST'
+                          ? 'bg-emerald-500 text-slate-950 shadow-sm'
+                          : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      Best → Worst
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setWaiverOrderMode('WORST_FIRST');
+                        setWaiverPriorityOffset(0);
+                        setSelectedWaiverTeamId(null);
+                      }}
+                      className={`px-3 py-1.5 rounded-lg text-[11px] font-black uppercase tracking-wider transition-all ${
+                        waiverOrderMode === 'WORST_FIRST'
+                          ? 'bg-emerald-500 text-slate-950 shadow-sm'
+                          : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      Worst → Best
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handlePassWaiverPriority}
+                    disabled={waiverPriorityTeams.length === 0}
+                    className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/10 text-xs font-black uppercase tracking-wider text-amber-300 transition-colors disabled:opacity-40"
+                    title="Move the current #1 priority team to the back of the waiver line"
+                  >
+                    Pass #1 Priority →
+                  </button>
+                </div>
+              </div>
+
+              {waiverClaimTeam && (
+                <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl bg-emerald-950/30 border border-emerald-500/30">
+                  <div className="flex items-center gap-3">
+                    <span className="px-2.5 py-1 rounded-lg bg-emerald-500 text-slate-950 font-mono font-black text-xs">
+                      #{waiverClaimTeam.priorityRank} PRIORITY
+                    </span>
+                    {waiverClaimTeam.team.logo_url && (
+                      <img
+                        src={waiverClaimTeam.team.logo_url}
+                        alt={waiverClaimTeam.team.abbreviation}
+                        className="w-7 h-7 object-contain"
+                      />
+                    )}
+                    <div>
+                      <div className="text-sm font-black text-white">
+                        Claiming For: {waiverClaimTeam.team.abbreviation}{' '}
+                        <span className="text-slate-400 font-normal">({waiverClaimTeam.team.team_name})</span>
+                      </div>
+                      <div className="text-[11px] text-slate-400">
+                        Coach: <span className="text-emerald-300 font-semibold">{waiverClaimTeam.team.coach_name || 'TBD'}</span> •
+                        Roster: <span className="font-mono text-white">{waiverClaimTeam.totalCount}/10</span> (Open:{' '}
+                        <span className="text-amber-300 font-mono">{waiverClaimTeam.openG}G</span> /{' '}
+                        <span className="text-sky-300 font-mono">{waiverClaimTeam.openF}F</span> /{' '}
+                        <span className="text-emerald-300 font-mono">{waiverClaimTeam.openD}D</span>)
+                      </div>
+                    </div>
+                  </div>
+                  {selectedWaiverTeamId && Number(selectedWaiverTeamId) !== Number(waiverPriorityTeams[0]?.team.team_id) && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedWaiverTeamId(null)}
+                      className="px-3 py-1.5 rounded-lg bg-slate-900 border border-white/10 text-[11px] font-bold text-slate-300 hover:text-white"
+                    >
+                      Reset to #1 Priority
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* 2-Column Layout: Priority Ladder + Available Waiver Pool */}
+            <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
+              {/* Left: Waiver Priority Ladder */}
+              <div className="xl:col-span-4 bg-slate-900/60 border border-white/10 rounded-2xl p-5 backdrop-blur-sm">
+                <div className="flex items-center justify-between mb-3">
+                  <h3 className="text-sm font-black uppercase tracking-wider text-white">
+                    Waiver Priority Order
+                  </h3>
+                  <span className="text-[11px] font-mono text-slate-400">
+                    {waiverPriorityTeams.length} Teams
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-400 mb-3">
+                  Click any team row to select them as the active claiming team, or leave on #1 Priority.
+                </p>
+
+                <div className="space-y-1.5 max-h-[640px] overflow-y-auto pr-1">
+                  {waiverPriorityTeams.map((entry) => {
+                    const isSelected = waiverClaimTeam && Number(waiverClaimTeam.team.team_id) === Number(entry.team.team_id);
+                    const isTop = entry.priorityRank === 1;
+                    return (
+                      <button
+                        key={entry.team.team_id}
+                        type="button"
+                        onClick={() => setSelectedWaiverTeamId(Number(entry.team.team_id))}
+                        className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl border text-left transition-all ${
+                          isSelected
+                            ? 'bg-emerald-500/15 border-emerald-400/50 shadow-sm'
+                            : isTop
+                            ? 'bg-slate-800/70 border-emerald-500/25 hover:border-emerald-400/40'
+                            : 'bg-slate-950/60 border-white/5 hover:border-white/15'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span
+                            className={`w-7 h-7 rounded-lg flex items-center justify-center font-mono font-black text-xs shrink-0 ${
+                              isTop
+                                ? 'bg-emerald-500 text-slate-950'
+                                : isSelected
+                                ? 'bg-emerald-400/20 text-emerald-300 border border-emerald-400/40'
+                                : 'bg-slate-800 text-slate-300'
+                            }`}
+                          >
+                            {entry.priorityRank}
+                          </span>
+                          {entry.team.logo_url && (
+                            <img
+                              src={entry.team.logo_url}
+                              alt={entry.team.abbreviation}
+                              className="w-6 h-6 object-contain shrink-0"
+                            />
+                          )}
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-mono font-black text-xs text-white">
+                                {entry.team.abbreviation}
+                              </span>
+                              {isTop && (
+                                <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[9px] font-black uppercase">
+                                  On Clock
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-[10px] text-slate-400 truncate">
+                              {entry.team.coach_name || entry.team.team_name}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="text-right shrink-0">
+                          <div className="text-[11px] font-mono font-bold text-white">
+                            {entry.totalCount}/10
+                          </div>
+                          <div className="text-[10px] font-mono text-slate-400">
+                            Open:{' '}
+                            <span className={entry.openG > 0 ? 'text-amber-300' : 'text-slate-600'}>{entry.openG}G</span>{' '}
+                            <span className={entry.openF > 0 ? 'text-sky-300' : 'text-slate-600'}>{entry.openF}F</span>{' '}
+                            <span className={entry.openD > 0 ? 'text-emerald-300' : 'text-slate-600'}>{entry.openD}D</span>
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Right: Available Waiver Pool Table */}
+              <div className="xl:col-span-8 bg-slate-900/60 border border-white/10 rounded-2xl p-5 backdrop-blur-sm">
+                <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                  <div>
+                    <h3 className="text-sm font-black uppercase tracking-wider text-white">
+                      Available Waiver Players ({waiverAvailableRows.length})
+                    </h3>
+                    <p className="text-[11px] text-slate-400">
+                      Remaining Rookies, Free Agents, and Released Players after the draft
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="relative">
+                      <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        value={waiverSearch}
+                        onChange={(e) => setWaiverSearch(e.target.value)}
+                        placeholder="Search waiver pool..."
+                        className="bg-slate-950 border border-white/10 rounded-xl pl-8 pr-3 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-500/50 w-44"
+                      />
+                    </div>
+
+                    <div className="inline-flex rounded-xl bg-slate-950 border border-white/10 p-0.5">
+                      {(['ALL', 'DROPPED_FA', 'FREE_AGENT', 'ROOKIE'] as const).map((t) => (
+                        <button
+                          key={t}
+                          type="button"
+                          onClick={() => setWaiverTypeFilter(t)}
+                          className={`px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all ${
+                            waiverTypeFilter === t
+                              ? 'bg-emerald-500 text-slate-950'
+                              : 'text-slate-400 hover:text-white'
+                          }`}
+                        >
+                          {t === 'ALL' ? 'All' : t === 'DROPPED_FA' ? 'Drops' : t === 'FREE_AGENT' ? 'FA' : 'Rookies'}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="inline-flex rounded-xl bg-slate-950 border border-white/10 p-0.5">
+                      {['ALL', 'G', 'F', 'D'].map((pos) => (
+                        <button
+                          key={pos}
+                          type="button"
+                          onClick={() => setWaiverPosFilter(pos)}
+                          className={`px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all ${
+                            waiverPosFilter === pos
+                              ? 'bg-sky-500 text-slate-950'
+                              : 'text-slate-400 hover:text-white'
+                          }`}
+                        >
+                          {pos}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto max-h-[600px] overflow-y-auto rounded-xl border border-white/5">
+                  <table className="w-full text-left border-collapse">
+                    <thead className="sticky top-0 z-10 bg-slate-950 border-b border-white/10 text-[10px] font-black uppercase tracking-wider text-slate-400">
+                      <tr>
+                        <th className="py-2.5 px-3">
+                          <button type="button" onClick={() => handleToggleWaiverSort('PLAYER')} className="hover:text-white">
+                            Player {waiverSortCol === 'PLAYER' ? (waiverSortDir === 'asc' ? '▲' : '▼') : ''}
+                          </button>
+                        </th>
+                        <th className="py-2.5 px-2.5">
+                          <button type="button" onClick={() => handleToggleWaiverSort('TYPE')} className="hover:text-white">
+                            Type {waiverSortCol === 'TYPE' ? (waiverSortDir === 'asc' ? '▲' : '▼') : ''}
+                          </button>
+                        </th>
+                        <th className="py-2.5 px-2 text-center">
+                          <button type="button" onClick={() => handleToggleWaiverSort('POS')} className="hover:text-white">
+                            Pos {waiverSortCol === 'POS' ? (waiverSortDir === 'asc' ? '▲' : '▼') : ''}
+                          </button>
+                        </th>
+                        <th className="py-2.5 px-2 text-center">
+                          <button type="button" onClick={() => handleToggleWaiverSort('SH')} className="hover:text-white">
+                            SH {waiverSortCol === 'SH' ? (waiverSortDir === 'asc' ? '▲' : '▼') : ''}
+                          </button>
+                        </th>
+                        <th className="py-2.5 px-2 text-center">
+                          <button type="button" onClick={() => handleToggleWaiverSort('OVR')} className="hover:text-white">
+                            OVR {waiverSortCol === 'OVR' ? (waiverSortDir === 'asc' ? '▲' : '▼') : ''}
+                          </button>
+                        </th>
+                        <th className="py-2.5 px-3 text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-white/5 text-xs">
+                      {waiverAvailableRows.length === 0 ? (
+                        <tr>
+                          <td colSpan={6} className="py-10 text-center text-slate-500">
+                            No available waiver players match the current filter.
+                          </td>
+                        </tr>
+                      ) : (
+                        waiverAvailableRows.slice(0, 250).map((p) => {
+                          const isClaiming = claimingWaiverPlayerId === String(p.player_id);
+                          return (
+                            <tr key={`${p.player_id}-${p.player_name}`} className="hover:bg-white/[0.03] transition-colors">
+                              <td className="py-2.5 px-3">
+                                <div className="font-bold text-white">{p.player_name}</div>
+                                <div className="text-[10px] text-slate-400">
+                                  {p.orig_nhl_team || p.team_default || 'Free Agent'}
+                                  {p.droppedFromTeam ? ` • Dropped by ${p.droppedFromTeam}` : ''}
+                                </div>
+                              </td>
+                              <td className="py-2.5 px-2.5">
+                                <span
+                                  className={`px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider ${
+                                    p.isDroppedFa
+                                      ? 'bg-rose-500/15 text-rose-300 border border-rose-500/30'
+                                      : p.isFreeAgent
+                                      ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+                                      : 'bg-sky-500/15 text-sky-300 border border-sky-500/30'
+                                  }`}
+                                >
+                                  {p.isDroppedFa ? 'Dropped FA' : p.isFreeAgent ? 'Free Agent' : 'Rookie'}
+                                </span>
+                              </td>
+                              <td className="py-2.5 px-2 text-center font-mono font-bold text-slate-200">{p.pos}</td>
+                              <td className="py-2.5 px-2 text-center font-mono text-slate-400">{String(p.player_info?.SH || p.ratings?.SH || '-')}</td>
+                              <td className="py-2.5 px-2 text-center">
+                                <span className="px-2 py-0.5 rounded bg-slate-800 font-mono font-black text-emerald-300">
+                                  {p.ovr}
+                                </span>
+                              </td>
+                              <td className="py-2.5 px-3 text-right">
+                                <button
+                                  type="button"
+                                  disabled={!waiverClaimTeam || isClaiming}
+                                  onClick={() => handleWaiverClaim(p)}
+                                  className="px-3 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-[11px] uppercase tracking-wider transition-colors disabled:opacity-40"
+                                >
+                                  {isClaiming
+                                    ? 'Claiming...'
+                                    : waiverClaimTeam
+                                    ? `Claim (${waiverClaimTeam.team.abbreviation})`
+                                    : 'Claim'}
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+                {waiverAvailableRows.length > 250 && (
+                  <div className="mt-2 text-[11px] text-slate-500 text-right">
+                    Showing top 250 of {waiverAvailableRows.length} available players — use search or filters to narrow down.
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
         )}
 
