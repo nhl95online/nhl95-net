@@ -325,6 +325,7 @@ export default function TradesPage() {
 
   // Archive / History State
   const [seasons, setSeasons] = useState<any[]>([]);
+  const [leaguesRulesById, setLeaguesRulesById] = useState<Record<number, any>>({});
   const [allTeams, setAllTeams] = useState<Team[]>([]);
   const [selectedSeasonFilter, setSelectedSeasonFilter] = useState<string>('CURRENT');
   const [selectedFranchiseFilter, setSelectedFranchiseFilter] = useState<string>('ALL');
@@ -376,7 +377,7 @@ export default function TradesPage() {
     async function initGlobalData() {
       setLoadingArchive(true);
       try {
-        const [seasonRes, teamsRes, coachesRes, tradesRes, draftsRes, standingsRes] = await Promise.all([
+        const [seasonRes, teamsRes, coachesRes, tradesRes, draftsRes, standingsRes, leaguesRulesRes] = await Promise.all([
           supabase.from('league_seasons').select('*').order('league_id', { ascending: false }),
           supabase.from('league_teams').select('*'),
           supabase.from('league_coaches').select('*'),
@@ -386,8 +387,19 @@ export default function TradesPage() {
             league_player_database (player_id, player_name, pos, ratings, player_info),
             league_teams (team_id, team_name, abbreviation, logo_url)
           `),
-          supabase.from('league_standings').select('team_id, season_id, pts, w, gd, gf')
+          supabase.from('league_standings').select('team_id, season_id, pts, w, gd, gf'),
+          supabase.from('leagues').select('league_id, rules_json').in('league_id', [39, 40, 41, 54])
         ]);
+
+        const rulesMap: Record<number, any> = {};
+        (leaguesRulesRes.data || []).forEach((lr: any) => {
+          const lid = Number(lr.league_id);
+          if (!lid || !lr.rules_json) return;
+          try {
+            rulesMap[lid] = typeof lr.rules_json === 'string' ? JSON.parse(lr.rules_json) : lr.rules_json;
+          } catch {}
+        });
+        setLeaguesRulesById(rulesMap);
 
         const coachMap = new Map<number, { coach_name: string; discord_tag?: string }>();
         (coachesRes.data || []).forEach((c: any) => {
@@ -747,10 +759,44 @@ export default function TradesPage() {
           }
         }
 
-        // Apply confirmed player trades from league_trades chronologically to this team's roster
+        // Sync with League Rosters confirmed_rosters, free_agents, league_drafts, and league_trades
         const teamAbbrUpper = String(abbr || '').trim().toUpperCase();
-        const workingRows: any[] = [...(rosterRows || [])];
-        if (teamAbbrUpper && trades && trades.length > 0) {
+        const normPlayer = (s: string) =>
+          String(s || '')
+            .toLowerCase()
+            .replace(/[^a-z0-9]/g, '');
+
+        const checkLeagueIds = simLeague === 'W' ? [40, 41] : simLeague === 'O' ? [39, 54] : [];
+        let confirmedOverride: { players: Array<{ playerName: string; pos: string }>; updated_at?: string } | null = null;
+        const droppedFaNorms = new Set<string>();
+        checkLeagueIds.forEach((lid) => {
+          const rObj = leaguesRulesById[lid];
+          if (!rObj) return;
+          const cr = rObj?.confirmed_rosters?.[teamAbbrUpper];
+          if (cr && Array.isArray(cr.players)) {
+            if (!confirmedOverride || String(cr.updated_at || '') >= String(confirmedOverride.updated_at || '')) {
+              confirmedOverride = cr;
+            }
+          }
+          if (Array.isArray(rObj?.free_agents)) {
+            rObj.free_agents.forEach((fa: any) => {
+              const fn = normPlayer(String(fa?.playerName || ''));
+              if (fn) droppedFaNorms.add(fn);
+            });
+          }
+        });
+
+        let workingRows: any[] = confirmedOverride
+          ? (confirmedOverride as { players: Array<{ playerName: string; pos: string }> }).players.map(
+              (p, idx) => ({
+                roster_id: `confirmed-${teamAbbrUpper}-${idx}`,
+                player_name: p.playerName,
+                pos: p.pos || 'F',
+              })
+            )
+          : [...(rosterRows || [])].filter((r) => !droppedFaNorms.has(normPlayer(r.player_name)));
+
+        if (!confirmedOverride && teamAbbrUpper && trades && trades.length > 0) {
           const parseTradeSidePlayers = (tradeStr: string): Array<{ pos: string; name: string }> => {
             if (!tradeStr) return [];
             return tradeStr
@@ -767,11 +813,6 @@ export default function TradesPage() {
                 return { pos: 'F', name: part };
               });
           };
-
-          const normPlayer = (s: string) =>
-            String(s || '')
-              .toLowerCase()
-              .replace(/[^a-z0-9]/g, '');
 
           const sortedTrades = [...trades].sort(
             (a, b) => Number(a['trade id'] || 0) - Number(b['trade id'] || 0)
@@ -806,6 +847,7 @@ export default function TradesPage() {
 
             recPlayers.forEach((rp) => {
               const target = normPlayer(rp.name);
+              if (droppedFaNorms.has(target)) return;
               const exists = workingRows.some((r) => normPlayer(r.player_name) === target);
               if (!exists) {
                 workingRows.push({
@@ -815,6 +857,28 @@ export default function TradesPage() {
                 });
               }
             });
+          });
+        }
+
+        // Also include drafted players from allDrafts for upcoming/active drafts (e.g. W19 41, O02 54)
+        if (teamAbbrUpper && allDrafts && allDrafts.length > 0) {
+          allDrafts.forEach((d: any) => {
+            const lid = Number(d.league_id);
+            if (simLeague === 'W' && lid < 41) return;
+            if (simLeague === 'O' && lid !== 54 && !(lid >= 54 && lid <= 60)) return;
+            const dTeamAbbr = String(d.league_teams?.abbreviation || '').trim().toUpperCase();
+            if (dTeamAbbr !== teamAbbrUpper) return;
+            const dName = String(d.league_player_database?.player_name || '').trim();
+            if (!dName || dName === '--') return;
+            const target = normPlayer(dName);
+            if (droppedFaNorms.has(target)) return;
+            if (!workingRows.some((r) => normPlayer(r.player_name) === target)) {
+              workingRows.push({
+                roster_id: `draft-${lid}-${d.pick_number || target}`,
+                player_name: dName,
+                pos: d.league_player_database?.pos || 'F',
+              });
+            }
           });
         }
 
@@ -926,7 +990,7 @@ export default function TradesPage() {
       setTeamBSendingPlayers([]);
       setTeamBSendingPicks([]);
     }
-  }, [teamAId, teamBId, simLeague, leagueTeams, allDrafts, standingsRows, tradedPickOwnersByAbbr, trades]);
+  }, [teamAId, teamBId, simLeague, leagueTeams, allDrafts, standingsRows, tradedPickOwnersByAbbr, trades, leaguesRulesById]);
 
   // Simulator Calculations
   const teamA = leagueTeams.find(t => String(t.team_id) === String(teamAId));
