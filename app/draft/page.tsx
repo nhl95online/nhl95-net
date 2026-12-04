@@ -656,7 +656,7 @@ export default function DraftPage() {
       setTopAvailSortDir(prev => (prev === 'desc' ? 'asc' : 'desc'));
     } else {
       setTopAvailSortCol(col);
-      setTopAvailSortDir(col === 'PLAYER' || col === 'POS' || col === 'SH' ? 'asc' : 'desc');
+      setTopAvailSortDir(col === 'PLAYER' || col === 'POS' || col === 'SH' || col === 'TYPE' ? 'asc' : 'desc');
     }
   };
   const sortDraftProspectList = (list: DatabasePlayer[]) => {
@@ -669,6 +669,12 @@ export default function DraftPage() {
 
       if (topAvailSortCol === 'PLAYER') {
         return mult * (a.player_name || '').localeCompare(b.player_name || '');
+      }
+      if (topAvailSortCol === 'TYPE') {
+        const rank = (p: DatabasePlayer) => (p.isDroppedFa ? 0 : p.isFreeAgent ? 1 : 2);
+        const cmp = rank(a) - rank(b);
+        if (cmp !== 0) return mult * cmp;
+        return ovrB - ovrA;
       }
       if (topAvailSortCol === 'POS') {
         const cmp = (a.pos || '').localeCompare(b.pos || '');
@@ -1640,6 +1646,7 @@ export default function DraftPage() {
         const isFreeAgent = !isRookie;
         const origTeam = p.player_info?.source_team || p.team_default || '';
         const ovr = parsePlayerOvr(p.ratings) || 0;
+        if (ovr <= 0) return;
 
         const candidate: DatabasePlayer = {
           player_id: p.player_id,
@@ -1677,8 +1684,10 @@ export default function DraftPage() {
           const norm = normalizeProspectName(pName);
           if (!norm) return;
           const srcYr = Number(p.player_info?.source_year || 0);
-          if (srcYr && srcYr !== Number(rookieClassYear) && srcYr !== Number(prevClassYear)) return;
+          // Only include released players who still have active ratings (>= rookieClassYear); otherwise retire & remove
+          if (!srcYr || srcYr < Number(rookieClassYear)) return;
           const ovr = parsePlayerOvr(p.ratings) || 0;
+          if (ovr <= 0) return;
           const droppedFrom = droppedFromByNorm.get(norm);
           const candidate: DatabasePlayer = {
             player_id: p.player_id,
@@ -1701,6 +1710,20 @@ export default function DraftPage() {
             dedupedByNormName.set(norm, candidate);
           }
         });
+
+        // Retire any released free agents that have no ratings left for rookieClassYear+
+        const retiredFaNames = missingFa
+          .filter((m) => !dedupedByNormName.has(m.norm))
+          .map((m) => m.playerName);
+        if (retiredFaNames.length > 0) {
+          try {
+            await supabase
+              .from('league_free_agents')
+              .update({ status: 'retired' })
+              .in('player_name', retiredFaNames)
+              .eq('status', 'available');
+          } catch {}
+        }
       }
 
       const pool = Array.from(dedupedByNormName.values());
@@ -6510,7 +6533,15 @@ export default function DraftPage() {
                       >
                         PLAYER{topAvailSortCol === 'PLAYER' ? (topAvailSortDir === 'desc' ? ' ▼' : ' ▲') : ''}
                       </th>
-                      <th className="py-2 px-2 text-center">TYPE</th>
+                      <th
+                        onClick={() => handleToggleTopAvailSort('TYPE')}
+                        className={`py-2 px-2 text-center cursor-pointer hover:bg-neutral-800 ${
+                          topAvailSortCol === 'TYPE' ? 'bg-amber-400 text-black font-black' : ''
+                        }`}
+                        title="Click to sort by Type (Dropped FA / Free Agent / Rookie)"
+                      >
+                        TYPE{topAvailSortCol === 'TYPE' ? (topAvailSortDir === 'desc' ? ' ▼' : ' ▲') : ''}
+                      </th>
                       <th
                         onClick={() => handleToggleTopAvailSort('POS')}
                         className={`py-2 px-1.5 text-center cursor-pointer hover:bg-neutral-800 ${
