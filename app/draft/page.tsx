@@ -1560,13 +1560,20 @@ export default function DraftPage() {
 
       // Include any players explicitly dropped to Free Agency from League Rosters
       const droppedFreeAgentsNormSet = new Set<string>();
+      const droppedFreeAgentsList: Array<{ playerName: string; pos: string; norm: string }> = [];
       (leaguesRulesRes?.data || []).forEach((lr: any) => {
         try {
           const parsed = typeof lr.rules_json === 'string' ? JSON.parse(lr.rules_json) : lr.rules_json;
           if (Array.isArray(parsed?.free_agents)) {
             parsed.free_agents.forEach((fa: any) => {
-              const fn = normalizeProspectName(String(fa?.playerName || ''));
-              if (fn) droppedFreeAgentsNormSet.add(fn);
+              const pName = String(fa?.playerName || '').trim();
+              const fn = normalizeProspectName(pName);
+              if (fn) {
+                droppedFreeAgentsNormSet.add(fn);
+                if (!droppedFreeAgentsList.some((x) => x.norm === fn)) {
+                  droppedFreeAgentsList.push({ playerName: pName, pos: String(fa?.pos || 'F'), norm: fn });
+                }
+              }
             });
           }
         } catch {}
@@ -1621,6 +1628,42 @@ export default function DraftPage() {
         }
       });
 
+      // Guarantee every dropped free agent appears in the pool even if source_year had > 2000 rows or used prevClassYear
+      const missingFa = droppedFreeAgentsList.filter((fa) => !dedupedByNormName.has(fa.norm));
+      if (missingFa.length > 0) {
+        const { data: extraFaRows } = await supabase
+          .from('league_player_database')
+          .select('player_id, player_name, pos, team_default, rookie, star_rating, ratings, player_info')
+          .in('player_name', missingFa.map((m) => m.playerName));
+
+        (extraFaRows || []).forEach((p: any) => {
+          const pName = String(p.player_name || '').trim();
+          const norm = normalizeProspectName(pName);
+          if (!norm) return;
+          const srcYr = Number(p.player_info?.source_year || 0);
+          if (srcYr && srcYr !== Number(rookieClassYear) && srcYr !== Number(prevClassYear)) return;
+          const ovr = parsePlayerOvr(p.ratings) || 0;
+          const candidate: DatabasePlayer = {
+            player_id: p.player_id,
+            player_name: pName,
+            pos: p.pos || 'F',
+            team_default: 'Free Agent',
+            orig_nhl_team: p.player_info?.source_team || p.team_default || '',
+            rookie: false,
+            isFreeAgent: true,
+            prospectType: 'FREE AGENT',
+            ratings: p.ratings,
+            player_info: p.player_info,
+            star_rating: p.star_rating,
+            ovr,
+          };
+          const existing = dedupedByNormName.get(norm);
+          if (!existing || srcYr === Number(rookieClassYear) || candidate.ovr > existing.ovr) {
+            dedupedByNormName.set(norm, candidate);
+          }
+        });
+      }
+
       const pool = Array.from(dedupedByNormName.values());
       pool.sort((a, b) => b.ovr - a.ovr || a.player_name.localeCompare(b.player_name));
       setRookiePool(pool);
@@ -1628,7 +1671,7 @@ export default function DraftPage() {
     }
     loadRookies();
     return () => { cancelled = true; };
-  }, [rookieClassYear, activeFloorSeasonMeta?.leagueType, rookieYearOverride, seasons]);
+  }, [rookieClassYear, activeFloorSeasonMeta?.leagueType, rookieYearOverride, seasons, activeTab]);
 
   // Rookies & Free Agents already selected in the active draft (player_id -> pick, plus normalized name match)
   const draftedPlayerMap = useMemo(() => {
