@@ -70,6 +70,8 @@ interface DatabasePlayer {
   orig_nhl_team?: string;
   rookie?: boolean;
   isFreeAgent?: boolean;
+  isDroppedFa?: boolean;
+  droppedFromTeam?: string;
   prospectType?: 'ROOKIE' | 'FREE AGENT';
   ratings?: Record<string, any>;
   player_info?: Record<string, any>;
@@ -636,7 +638,7 @@ export default function DraftPage() {
   const [prospectSearch, setProspectSearch] = useState('');
   const [prospectPos, setProspectPos] = useState<string>('ALL');
   const [prospectStatus, setProspectStatus] = useState<'ALL' | 'AVAILABLE' | 'DRAFTED'>('ALL');
-  const [prospectTypeFilter, setProspectTypeFilter] = useState<'ALL' | 'ROOKIE' | 'FREE_AGENT'>('ALL');
+  const [prospectTypeFilter, setProspectTypeFilter] = useState<'ALL' | 'ROOKIE' | 'FREE_AGENT' | 'DROPPED_FA'>('ALL');
   // Expandable career rows for prospects (future seasons from league_player_database, loaded on demand)
   type ProspectCareerSeason = {
     year: number;
@@ -1560,7 +1562,8 @@ export default function DraftPage() {
 
       // Include any players explicitly dropped to Free Agency from League Rosters
       const droppedFreeAgentsNormSet = new Set<string>();
-      const droppedFreeAgentsList: Array<{ playerName: string; pos: string; norm: string }> = [];
+      const droppedFromByNorm = new Map<string, string>();
+      const droppedFreeAgentsList: Array<{ playerName: string; pos: string; norm: string; droppedFrom?: string }> = [];
       (leaguesRulesRes?.data || []).forEach((lr: any) => {
         try {
           const parsed = typeof lr.rules_json === 'string' ? JSON.parse(lr.rules_json) : lr.rules_json;
@@ -1568,10 +1571,17 @@ export default function DraftPage() {
             parsed.free_agents.forEach((fa: any) => {
               const pName = String(fa?.playerName || '').trim();
               const fn = normalizeProspectName(pName);
+              const fromTeam = String(fa?.droppedFrom || '').trim().toUpperCase();
               if (fn) {
                 droppedFreeAgentsNormSet.add(fn);
+                if (fromTeam) droppedFromByNorm.set(fn, fromTeam);
                 if (!droppedFreeAgentsList.some((x) => x.norm === fn)) {
-                  droppedFreeAgentsList.push({ playerName: pName, pos: String(fa?.pos || 'F'), norm: fn });
+                  droppedFreeAgentsList.push({
+                    playerName: pName,
+                    pos: String(fa?.pos || 'F'),
+                    norm: fn,
+                    droppedFrom: fromTeam || undefined,
+                  });
                 }
               }
             });
@@ -1594,6 +1604,7 @@ export default function DraftPage() {
         const pIdStr = String(p.player_id);
 
         const isDroppedToFa = droppedFreeAgentsNormSet.has(norm) || droppedFreeAgentsNormSet.has(alias);
+        const droppedFrom = droppedFromByNorm.get(norm) || droppedFromByNorm.get(alias);
         const isOnPrevSeasonTeam =
           prevRosterIdsSet.has(pIdStr) ||
           prevRosterNamesSet.has(norm) ||
@@ -1611,10 +1622,12 @@ export default function DraftPage() {
           player_id: p.player_id,
           player_name: pName,
           pos: p.pos || 'F',
-          team_default: isFreeAgent ? 'Free Agent' : (origTeam || 'Rookie'),
+          team_default: isFreeAgent ? (droppedFrom ? `FA (ex-${droppedFrom})` : 'Free Agent') : (origTeam || 'Rookie'),
           orig_nhl_team: origTeam,
           rookie: isRookie,
           isFreeAgent,
+          isDroppedFa: isDroppedToFa,
+          droppedFromTeam: droppedFrom,
           prospectType: isFreeAgent ? 'FREE AGENT' : 'ROOKIE',
           ratings: p.ratings,
           player_info: p.player_info,
@@ -1643,14 +1656,17 @@ export default function DraftPage() {
           const srcYr = Number(p.player_info?.source_year || 0);
           if (srcYr && srcYr !== Number(rookieClassYear) && srcYr !== Number(prevClassYear)) return;
           const ovr = parsePlayerOvr(p.ratings) || 0;
+          const droppedFrom = droppedFromByNorm.get(norm);
           const candidate: DatabasePlayer = {
             player_id: p.player_id,
             player_name: pName,
             pos: p.pos || 'F',
-            team_default: 'Free Agent',
+            team_default: droppedFrom ? `FA (ex-${droppedFrom})` : 'Free Agent',
             orig_nhl_team: p.player_info?.source_team || p.team_default || '',
             rookie: false,
             isFreeAgent: true,
+            isDroppedFa: true,
+            droppedFromTeam: droppedFrom,
             prospectType: 'FREE AGENT',
             ratings: p.ratings,
             player_info: p.player_info,
@@ -1671,7 +1687,7 @@ export default function DraftPage() {
     }
     loadRookies();
     return () => { cancelled = true; };
-  }, [rookieClassYear, activeFloorSeasonMeta?.leagueType, rookieYearOverride, seasons, activeTab]);
+  }, [rookieClassYear, activeFloorSeasonMeta?.leagueType, rookieYearOverride, seasons, activeTab, floorLeagueId]);
 
   // Rookies & Free Agents already selected in the active draft (player_id -> pick, plus normalized name match)
   const draftedPlayerMap = useMemo(() => {
@@ -1735,6 +1751,7 @@ export default function DraftPage() {
       if (prospectStatus === 'DRAFTED' && !drafted) return false;
       if (prospectTypeFilter === 'ROOKIE' && p.isFreeAgent) return false;
       if (prospectTypeFilter === 'FREE_AGENT' && !p.isFreeAgent) return false;
+      if (prospectTypeFilter === 'DROPPED_FA' && !p.isDroppedFa) return false;
       if (prospectPos !== 'ALL' && p.pos !== prospectPos) return false;
       if (q) {
         const hay = `${p.player_name} ${p.pos} ${p.team_default} ${p.orig_nhl_team || ''} ${p.prospectType || ''}`.toLowerCase();
@@ -5717,11 +5734,12 @@ export default function DraftPage() {
 
                   {/* Quick Type & Position Filters */}
                   <div className="px-3 py-2 bg-[#f5efe2] border-b border-black/20 flex flex-wrap items-center justify-between gap-1">
-                    <div className="flex items-center gap-1">
+                    <div className="flex items-center gap-1 flex-wrap">
                       {([
                         { key: 'ALL', label: 'All' },
                         { key: 'ROOKIE', label: 'Rookies' },
-                        { key: 'FREE_AGENT', label: 'FA' }
+                        { key: 'FREE_AGENT', label: 'FA' },
+                        { key: 'DROPPED_FA', label: `Drops (${availableRookies.filter(p => p.isDroppedFa).length})` }
                       ] as const).map(t => (
                         <button
                           key={`top-avail-type-${t.key}`}
@@ -5729,8 +5747,12 @@ export default function DraftPage() {
                           onClick={() => setProspectTypeFilter(t.key)}
                           className={`px-2 py-0.5 text-[10px] font-mono font-black uppercase border border-black cursor-pointer ${
                             prospectTypeFilter === t.key
-                              ? 'bg-black text-white'
-                              : 'bg-white text-black hover:bg-neutral-100'
+                              ? t.key === 'DROPPED_FA'
+                                ? 'bg-emerald-700 text-white'
+                                : 'bg-black text-white'
+                              : t.key === 'DROPPED_FA'
+                                ? 'bg-emerald-50 text-emerald-900 hover:bg-emerald-100'
+                                : 'bg-white text-black hover:bg-neutral-100'
                           }`}
                         >
                           {t.label}
@@ -5765,10 +5787,16 @@ export default function DraftPage() {
                       const filteredAvail = availableRookies.filter(p => {
                         if (prospectTypeFilter === 'ROOKIE' && p.isFreeAgent) return false;
                         if (prospectTypeFilter === 'FREE_AGENT' && !p.isFreeAgent) return false;
+                        if (prospectTypeFilter === 'DROPPED_FA' && !p.isDroppedFa) return false;
                         if (prospectPos !== 'ALL' && p.pos !== prospectPos) return false;
                         return true;
                       });
-                      const topAvail = sortDraftProspectList(filteredAvail).slice(0, 35);
+                      const sortedAvail = sortDraftProspectList(filteredAvail);
+                      // Float dropped League Roster players to the top when viewing FA so they are never buried behind 200+ NHL veterans
+                      if (prospectTypeFilter === 'FREE_AGENT') {
+                        sortedAvail.sort((a, b) => (a.isDroppedFa ? 0 : 1) - (b.isDroppedFa ? 0 : 1));
+                      }
+                      const topAvail = sortedAvail.slice(0, 75);
 
                       if (topAvail.length === 0) {
                         return (
@@ -6361,7 +6389,8 @@ export default function DraftPage() {
                   {([
                     { key: 'ALL', label: `All (${rookiePool.length})` },
                     { key: 'ROOKIE', label: `Rookies (${rookieCountInPool})` },
-                    { key: 'FREE_AGENT', label: `Free Agents (${freeAgentCountInPool})` }
+                    { key: 'FREE_AGENT', label: `Free Agents (${freeAgentCountInPool})` },
+                    { key: 'DROPPED_FA', label: `Dropped FA (${rookiePool.filter(p => p.isDroppedFa).length})` }
                   ] as const).map(t => (
                     <button
                       key={t.key}
