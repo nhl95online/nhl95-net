@@ -1151,52 +1151,20 @@ export default function ActiveRostersFuturesView({
     }));
   }, [allMatrixRows]);
 
-  const handleConfirmTeamRoster = async (abbr: string) => {
+  const persistTeamRosterToDb = async (
+    abbr: string,
+    activePlayers: Array<{ playerName: string; pos: 'G' | 'F' | 'D' }>,
+    droppedPlayers: Array<{ playerName: string; pos: 'G' | 'F' | 'D' }>,
+    customBanner?: string
+  ): Promise<boolean> => {
     if (!isLoggedIn || !currentCoach) {
-      openLoginModal('Confirm Team Roster');
-      return;
-    }
-    const overIssue = nonCompliantTeams.find((t) => t.abbr === abbr);
-    if (overIssue) {
-      alert(
-        `${abbr} is over roster compliance limits (${overIssue.issues.join(', ')}). Remove excess players with (✕) before confirming.`
-      );
-      return;
+      openLoginModal('Update League Roster');
+      return false;
     }
 
     const teamRows = allMatrixRows.filter((r) => r.teamAbbr === abbr);
     const meta = teamsMetaByAbbr[abbr];
-    const teamId = meta?.team_id ?? teamRows[0]?.teamId;
-    if (!teamId) {
-      alert(`Could not resolve database team_id for ${abbr}.`);
-      return;
-    }
-
-    const activePlayers = teamRows
-      .filter((r) => !r.isOpenSlot && r.playerName)
-      .map((r) => ({ playerName: r.playerName, pos: r.pos }));
-
-    // Collect players dropped or replaced out of this team so they are added to Free Agency
-    const activeNormSet = new Set(activePlayers.map((p) => normName(p.playerName)));
-    const droppedPlayers: Array<{ playerName: string; pos: 'G' | 'F' | 'D' }> = [];
-    Object.keys(plannerEdits.removed).forEach((sid) => {
-      if (!sid.startsWith(`${abbr}:`)) return;
-      const parts = sid.split(':');
-      const dPos = (['G', 'F', 'D'].includes(parts[1]) ? parts[1] : 'F') as 'G' | 'F' | 'D';
-      const origNorm = parts.slice(2).join(':');
-      const dbMatch = allDbPlayersList.find((p) => normName(p.name) === origNorm);
-      const dName = dbMatch?.name || origNorm;
-      if (dName && !activeNormSet.has(normName(dName))) {
-        droppedPlayers.push({ playerName: dName, pos: dPos });
-      }
-    });
-    teamRows.forEach((r) => {
-      if (r.isCustomEdit && r.replacedFrom && !r.replacedFrom.endsWith('(Ret)')) {
-        if (!activeNormSet.has(normName(r.replacedFrom))) {
-          droppedPlayers.push({ playerName: r.replacedFrom, pos: r.pos });
-        }
-      }
-    });
+    const teamId = meta?.team_id ?? teamRows[0]?.teamId ?? 0;
 
     setIsSubmittingRoster(true);
     setSubmitBanner(null);
@@ -1214,9 +1182,9 @@ export default function ActiveRostersFuturesView({
         }),
       });
       const json = await res.json();
-      if (!res.ok) throw new Error(json.error || 'Failed to confirm roster');
+      if (!res.ok) throw new Error(json.error || 'Failed to update roster');
 
-      // Update leaguesRows in-memory so the confirmed roster & free agents take effect immediately
+      const savedTeamId = Number(json.teamId || teamId);
       setLeaguesRows((prev) => {
         const exists = prev.some((l: any) => Number(l.league_id) === Number(targetConfirmLeagueId));
         const updateRules = (rawRules: any) => {
@@ -1231,7 +1199,7 @@ export default function ActiveRostersFuturesView({
             confirmed_rosters: {
               ...(parsed.confirmed_rosters || {}),
               [abbr]: {
-                team_id: teamId,
+                team_id: savedTeamId,
                 team_abbr: abbr,
                 coach_name: currentCoach.coach_name,
                 updated_at: new Date().toISOString(),
@@ -1260,7 +1228,7 @@ export default function ActiveRostersFuturesView({
         ];
       });
 
-      // Clear local planner edits for this team now that it's saved to DB
+      // Clear any legacy local planner edits for this team
       updatePlannerEdits((prev) => {
         const prefix = `${abbr}:`;
         const nextRemoved: Record<string, true> = {};
@@ -1274,13 +1242,39 @@ export default function ActiveRostersFuturesView({
         return { removed: nextRemoved, replaced: nextReplaced };
       });
 
-      setSubmitBanner(`✅ Roster confirmed & updated in database for ${abbr} (${activePlayers.length} players).`);
-      setTimeout(() => setSubmitBanner(null), 6000);
+      setSubmitBanner(
+        customBanner ||
+          `✅ Roster permanently saved for ${abbr} in Season ${targetConfirmLeagueId} (${activePlayers.length} players).`
+      );
+      setTimeout(() => setSubmitBanner(null), 5000);
+      return true;
     } catch (err: any) {
       alert(`Failed to update roster: ${err?.message || 'unknown error'}`);
+      return false;
     } finally {
       setIsSubmittingRoster(false);
     }
+  };
+
+  const handleConfirmTeamRoster = async (abbr: string) => {
+    if (!isLoggedIn || !currentCoach) {
+      openLoginModal('Confirm Team Roster');
+      return;
+    }
+    const overIssue = nonCompliantTeams.find((t) => t.abbr === abbr);
+    if (overIssue) {
+      alert(
+        `${abbr} is over roster compliance limits (${overIssue.issues.join(', ')}). Remove excess players with (✕) before confirming.`
+      );
+      return;
+    }
+
+    const teamRows = allMatrixRows.filter((r) => r.teamAbbr === abbr);
+    const activePlayers = teamRows
+      .filter((r) => !r.isOpenSlot && r.playerName)
+      .map((r) => ({ playerName: r.playerName, pos: r.pos }));
+
+    await persistTeamRosterToDb(abbr, activePlayers, []);
   };
 
   const openSpotsCount = useMemo(
@@ -1429,15 +1423,19 @@ export default function ActiveRostersFuturesView({
       .slice(0, 60);
   }, [pickerTarget, pickerQuery, pickerPosFilter, allDbPlayersList]);
 
-  const handleRemovePlayerToOpen = (slotId: string) => {
-    updatePlannerEdits((prev) => {
-      const nextReplaced = { ...prev.replaced };
-      delete nextReplaced[slotId];
-      return {
-        removed: { ...prev.removed, [slotId]: true },
-        replaced: nextReplaced,
-      };
-    });
+  const handleRemovePlayerToOpen = async (row: RosterMatrixPlayerRow) => {
+    if (!row.playerName) return;
+    const teamRows = allMatrixRows.filter((r) => r.teamAbbr === row.teamAbbr);
+    const activePlayers = teamRows
+      .filter((r) => !r.isOpenSlot && r.playerName && r.slotId !== row.slotId)
+      .map((r) => ({ playerName: r.playerName, pos: r.pos }));
+
+    await persistTeamRosterToDb(
+      row.teamAbbr,
+      activePlayers,
+      [{ playerName: row.playerName, pos: row.pos }],
+      `✅ Dropped ${row.displayPlayerName} from ${row.teamAbbr} to Free Agency.`
+    );
   };
 
   const handleRestoreSlot = (slotId: string) => {
@@ -1450,7 +1448,7 @@ export default function ActiveRostersFuturesView({
     });
   };
 
-  const handleAssignReplacement = (slotId: string, playerName: string, pos: 'G' | 'F' | 'D') => {
+  const handleAssignReplacement = async (slotId: string, playerName: string, pos: 'G' | 'F' | 'D') => {
     const clean = playerName.trim();
     if (!clean || !pickerTarget) return;
 
@@ -1482,20 +1480,33 @@ export default function ActiveRostersFuturesView({
       resolvedSlotId = openSlot.slotId;
     }
 
+    const teamRows = allMatrixRows.filter((r) => r.teamAbbr === targetAbbr);
+    const targetRow = teamRows.find((r) => r.slotId === resolvedSlotId);
+    const replacedPlayerName = targetRow && !targetRow.isOpenSlot ? targetRow.playerName : undefined;
+    const replacedPos = targetRow ? targetRow.pos : pos;
+
+    const activePlayers = [
+      ...teamRows
+        .filter((r) => !r.isOpenSlot && r.playerName && r.slotId !== resolvedSlotId)
+        .map((r) => ({ playerName: r.playerName, pos: r.pos })),
+      { playerName: clean, pos: targetRow ? targetRow.pos : pos },
+    ];
+
+    const droppedPlayers = replacedPlayerName
+      ? [{ playerName: replacedPlayerName, pos: replacedPos }]
+      : [];
+
     setPickerError(null);
-    updatePlannerEdits((prev) => {
-      const nextRemoved = { ...prev.removed };
-      delete nextRemoved[resolvedSlotId];
-      return {
-        removed: nextRemoved,
-        replaced: {
-          ...prev.replaced,
-          [resolvedSlotId]: { playerName: clean, pos },
-        },
-      };
-    });
-    setPickerTarget(null);
-    setPickerQuery('');
+    const ok = await persistTeamRosterToDb(
+      targetAbbr,
+      activePlayers,
+      droppedPlayers,
+      `✅ Added ${clean} (${pos}) to ${targetAbbr}'s roster.`
+    );
+    if (ok) {
+      setPickerTarget(null);
+      setPickerQuery('');
+    }
   };
 
   // Split rows into 2 balanced columns when splitColumns is enabled
@@ -1678,14 +1689,6 @@ export default function ActiveRostersFuturesView({
                           {row.draftedLabel}
                         </span>
                       )}
-                      {row.isCustomEdit && (
-                        <span
-                          className="text-[9px] font-black uppercase bg-sky-100 text-sky-900 border border-sky-400 px-1 py-0 shrink-0"
-                          title={row.replacedFrom ? `Replaced ${row.replacedFrom}` : 'Custom planner replacement'}
-                        >
-                          PLAN
-                        </span>
-                      )}
                     </div>
                   )}
 
@@ -1741,7 +1744,7 @@ export default function ActiveRostersFuturesView({
                         </button>
                         <button
                           type="button"
-                          onClick={() => handleRemovePlayerToOpen(row.slotId)}
+                          onClick={() => handleRemovePlayerToOpen(row)}
                           className={
                             row.isBucketOverLimit
                               ? 'p-0.5 text-red-700 bg-red-100 hover:bg-red-200 border border-red-400 rounded-xs cursor-pointer'
@@ -1899,18 +1902,6 @@ export default function ActiveRostersFuturesView({
                 </button>
               ))}
             </div>
-
-            {customEditsCount > 0 && (
-              <button
-                type="button"
-                onClick={() => updatePlannerEdits(() => EMPTY_PLANNER_STATE)}
-                className="bg-sky-100 hover:bg-sky-200 text-sky-950 border-2 border-black px-2 py-1 text-xs font-black uppercase flex items-center gap-1 cursor-pointer transition-colors"
-                title="Clear all custom roster planner removals and replacements"
-              >
-                <Undo2 className="w-3 h-3" />
-                Reset Plan ({customEditsCount})
-              </button>
-            )}
 
             {(selectedTeamAbbr !== 'ALL' || posFilter !== 'ALL' || searchQuery.trim() !== '') && (
               <button
@@ -2093,7 +2084,8 @@ export default function ActiveRostersFuturesView({
                         {selectedTeamAbbr !== 'ALL' && (
                           <button
                             type="button"
-                            onClick={() => {
+                            disabled={isSubmittingRoster}
+                            onClick={async () => {
                               const openSlot = allMatrixRows.find(
                                 (r) => r.teamAbbr === selectedTeamAbbr && r.isOpenSlot && r.pos === fa.pos
                               );
@@ -2103,20 +2095,22 @@ export default function ActiveRostersFuturesView({
                                 );
                                 return;
                               }
-                              updatePlannerEdits((prev) => {
-                                const nextRemoved = { ...prev.removed };
-                                delete nextRemoved[openSlot.slotId];
-                                return {
-                                  removed: nextRemoved,
-                                  replaced: {
-                                    ...prev.replaced,
-                                    [openSlot.slotId]: { playerName: fa.displayPlayerName, pos: fa.pos },
-                                  },
-                                };
-                              });
-                              setPosFilter('ALL');
+                              const teamRows = allMatrixRows.filter((r) => r.teamAbbr === selectedTeamAbbr);
+                              const activePlayers = [
+                                ...teamRows
+                                  .filter((r) => !r.isOpenSlot && r.playerName)
+                                  .map((r) => ({ playerName: r.playerName, pos: r.pos })),
+                                { playerName: fa.displayPlayerName, pos: fa.pos },
+                              ];
+                              const ok = await persistTeamRosterToDb(
+                                selectedTeamAbbr,
+                                activePlayers,
+                                [],
+                                `✅ Signed ${fa.displayPlayerName} (${fa.pos}) to ${selectedTeamAbbr}.`
+                              );
+                              if (ok) setPosFilter('ALL');
                             }}
-                            className="px-1.5 py-0 text-[9.5px] font-black uppercase bg-emerald-700 hover:bg-emerald-800 text-white border border-black cursor-pointer shrink-0"
+                            className="px-1.5 py-0 text-[9.5px] font-black uppercase bg-emerald-700 hover:bg-emerald-800 text-white border border-black cursor-pointer shrink-0 disabled:opacity-50"
                             title={`Sign ${fa.displayPlayerName} to ${selectedTeamAbbr}'s open ${fa.pos} spot`}
                           >
                             + Sign

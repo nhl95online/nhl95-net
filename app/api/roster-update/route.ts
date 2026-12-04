@@ -25,8 +25,25 @@ export async function POST(req: NextRequest) {
       ? body.droppedPlayers
       : [];
 
-    if (!leagueId || isNaN(leagueId) || !teamId || isNaN(teamId)) {
-      return NextResponse.json({ error: 'Valid leagueId and teamId are required.' }, { status: 400 });
+    if (!leagueId || isNaN(leagueId) || (!teamId && !teamAbbr)) {
+      return NextResponse.json({ error: 'Valid leagueId and teamId/teamAbbr are required.' }, { status: 400 });
+    }
+
+    // Resolve the exact team_id belonging to leagueId (e.g. W19 = 41 has its own team_id per franchise)
+    let resolvedTeamId = teamId;
+    if (teamAbbr) {
+      const { data: seasonTeamRow } = await supabase
+        .from('league_teams')
+        .select('team_id')
+        .eq('league_id', leagueId)
+        .ilike('abbreviation', teamAbbr)
+        .maybeSingle();
+      if (seasonTeamRow?.team_id) {
+        resolvedTeamId = Number(seasonTeamRow.team_id);
+      }
+    }
+    if (!resolvedTeamId || isNaN(resolvedTeamId)) {
+      return NextResponse.json({ error: 'Could not resolve team_id for target league.' }, { status: 400 });
     }
 
     const cleanPlayers = players
@@ -60,7 +77,7 @@ export async function POST(req: NextRequest) {
       .from('league_rosters')
       .delete()
       .eq('league_id', leagueId)
-      .eq('team_id', teamId);
+      .eq('team_id', resolvedTeamId);
 
     if (delErr) {
       return NextResponse.json({ error: delErr.message }, { status: 400 });
@@ -70,7 +87,7 @@ export async function POST(req: NextRequest) {
     if (cleanPlayers.length > 0) {
       const rowsToInsert = cleanPlayers.map((p) => ({
         league_id: leagueId,
-        team_id: teamId,
+        team_id: resolvedTeamId,
         player_id: playerIdByNorm.get(p.playerName.toLowerCase()) ?? null,
         player_name: p.playerName,
         pos: p.pos,
@@ -110,8 +127,8 @@ export async function POST(req: NextRequest) {
       ...(currentRules.confirmed_rosters && typeof currentRules.confirmed_rosters === 'object'
         ? currentRules.confirmed_rosters
         : {}),
-      [String(teamAbbr || teamId)]: {
-        team_id: teamId,
+      [String(teamAbbr || resolvedTeamId)]: {
+        team_id: resolvedTeamId,
         team_abbr: teamAbbr,
         coach_name: coachName || undefined,
         updated_at: new Date().toISOString(),
@@ -162,7 +179,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       ok: true,
       leagueId,
-      teamId,
+      teamId: resolvedTeamId,
       teamAbbr,
       count: insertedRows.length,
       players: cleanPlayers,
