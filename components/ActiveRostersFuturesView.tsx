@@ -370,6 +370,7 @@ export default function ActiveRostersFuturesView({
   >({});
   const [tradesRows, setTradesRows] = useState<any[]>([]);
   const [draftedRows, setDraftedRows] = useState<any[]>([]);
+  const [dbFreeAgentsRows, setDbFreeAgentsRows] = useState<any[]>([]);
   const [leaguesRows, setLeaguesRows] = useState<any[]>([]);
   const [isSubmittingRoster, setIsSubmittingRoster] = useState<boolean>(false);
   const [submitBanner, setSubmitBanner] = useState<string | null>(null);
@@ -492,7 +493,7 @@ export default function ActiveRostersFuturesView({
     let cancelled = false;
     async function loadTeamsMeta() {
       try {
-        const [teamsRes, coachesRes, tradesRes, leaguesRes, draftsRes] = await Promise.all([
+        const [teamsRes, coachesRes, tradesRes, leaguesRes, draftsRes, dbFaRes] = await Promise.all([
           supabase.from('league_teams').select('*').in('league_id', [38, 39, 40, 41]).order('league_id', { ascending: true }),
           supabase.from('league_coaches').select('coach_id, coach_name'),
           supabase.from('league_trades').select('*').order('trade id', { ascending: true }),
@@ -501,12 +502,18 @@ export default function ActiveRostersFuturesView({
             .from('league_drafts')
             .select('league_id, team_id, round, pick_number, year, league_player_database(player_name, pos), league_teams(abbreviation)')
             .not('player_id', 'is', null),
+          supabase
+            .from('league_free_agents')
+            .select('league_id, player_id, player_name, pos, dropped_from_abbr')
+            .eq('status', 'available')
+            .then((r) => r, () => ({ data: null, error: null })),
         ]);
 
         if (cancelled) return;
         setTradesRows(tradesRes.data || []);
         setLeaguesRows(leaguesRes.data || []);
         setDraftedRows(draftsRes.data || []);
+        setDbFreeAgentsRows(dbFaRes?.data || []);
         const coachMap: Record<number, string> = {};
         (coachesRes.data || []).forEach((c: any) => {
           if (c.coach_id !== undefined && c.coach_id !== null) {
@@ -1322,6 +1329,16 @@ export default function ActiveRostersFuturesView({
         } catch {}
       });
 
+    dbFreeAgentsRows.forEach((fa: any) => {
+      const pName = String(fa?.player_name || '').trim();
+      const k = normName(pName);
+      if (!k || activePlayerNorms.has(k)) return;
+      const pPos = (['G', 'F', 'D'].includes(String(fa?.pos || '').toUpperCase())
+        ? String(fa.pos).toUpperCase()
+        : 'F') as 'G' | 'F' | 'D';
+      faMap.set(k, { playerName: pName, pos: pPos, droppedFrom: fa?.dropped_from_abbr });
+    });
+
     Object.keys(plannerEdits.removed).forEach((sid) => {
       const parts = sid.split(':');
       const fromAbbr = parts[0];
@@ -1382,7 +1399,7 @@ export default function ActiveRostersFuturesView({
         );
       })
       .sort((a, b) => (b.peakOvr || 0) - (a.peakOvr || 0) || a.displayPlayerName.localeCompare(b.displayPlayerName));
-  }, [allMatrixRows, leaguesRows, targetConfirmLeagueId, activeSeasonId, leagueType, plannerEdits, allDbPlayersList, playerDbMap, years, searchQuery]);
+  }, [allMatrixRows, leaguesRows, dbFreeAgentsRows, targetConfirmLeagueId, activeSeasonId, leagueType, plannerEdits, allDbPlayersList, playerDbMap, years, searchQuery]);
 
   const customEditsCount = useMemo(
     () => Object.keys(plannerEdits.removed).length + Object.keys(plannerEdits.replaced).length,

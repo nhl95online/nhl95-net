@@ -176,6 +176,53 @@ export async function POST(req: NextRequest) {
       })
       .eq('league_id', leagueId);
 
+    // Best-effort sync with dedicated league_free_agents table (if created in Supabase)
+    try {
+      if (droppedPlayers.length > 0) {
+        const dropNames = droppedPlayers.map((d) => String(d.playerName || '').trim()).filter(Boolean);
+        const dropIdMap = new Map<string, number>();
+        if (dropNames.length > 0) {
+          const { data: dbDropped } = await supabase
+            .from('league_player_database')
+            .select('player_id, player_name')
+            .in('player_name', dropNames);
+          (dbDropped || []).forEach((r: any) => {
+            const k = normFa(r.player_name);
+            if (k && r.player_id && !dropIdMap.has(k)) dropIdMap.set(k, Number(r.player_id));
+          });
+        }
+        const faInserts = droppedPlayers
+          .map((dp) => {
+            const cleanName = String(dp.playerName || '').trim();
+            if (!cleanName || activeRosterNorms.has(normFa(cleanName))) return null;
+            return {
+              league_id: leagueId,
+              player_id: dropIdMap.get(normFa(cleanName)) ?? null,
+              player_name: cleanName,
+              pos: ['G', 'F', 'D'].includes(String(dp.pos || '').toUpperCase())
+                ? String(dp.pos).toUpperCase()
+                : 'F',
+              dropped_from_team_id: resolvedTeamId,
+              dropped_from_abbr: teamAbbr || String(resolvedTeamId),
+              status: 'available',
+            };
+          })
+          .filter(Boolean);
+        if (faInserts.length > 0) {
+          await supabase.from('league_free_agents').insert(faInserts as any[]);
+        }
+      }
+      if (names.length > 0) {
+        await supabase
+          .from('league_free_agents')
+          .update({ status: 'signed' })
+          .in('player_name', names)
+          .eq('status', 'available');
+      }
+    } catch {
+      // ignore if league_free_agents table is not created yet
+    }
+
     return NextResponse.json({
       ok: true,
       leagueId,

@@ -565,6 +565,19 @@ export async function POST(req: NextRequest) {
           return NextResponse.json({ error: updateErr.message }, { status: 400 });
         }
 
+        if (updated && updated.length > 0 && updatePayload.player_id) {
+          try {
+            const pName = discordNotification?.playerName;
+            if (pName && !pName.startsWith('PASSED')) {
+              await supabase
+                .from('league_free_agents')
+                .update({ status: 'drafted' })
+                .ilike('player_name', pName)
+                .eq('status', 'available');
+            }
+          } catch {}
+        }
+
         let discordResult = null;
         if (updated && updated.length > 0 && discordNotification) {
           discordResult = await postDraftPickToDiscord(discordNotification);

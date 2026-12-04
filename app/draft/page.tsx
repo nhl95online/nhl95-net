@@ -1429,7 +1429,7 @@ export default function DraftPage() {
       const prevLeagueId = resolvePrevLeagueIdForYear(Number(rookieClassYear));
       const prevClassYear = Number(rookieClassYear) - 1;
 
-      const [page1Res, page2Res, prevYrPage1Res, prevYrPage2Res, prevRostersRes, prevStatsRes, prevDraftsRes, leaguesRulesRes] = await Promise.all([
+      const [page1Res, page2Res, prevYrPage1Res, prevYrPage2Res, prevRostersRes, prevStatsRes, prevDraftsRes, leaguesRulesRes, dbFreeAgentsRes] = await Promise.all([
         supabase
           .from('league_player_database')
           .select('player_id, player_name, pos, team_default, rookie, star_rating, ratings, player_info')
@@ -1471,6 +1471,11 @@ export default function DraftPage() {
           .from('leagues')
           .select('league_id, rules_json')
           .in('league_id', [Number(prevLeagueId), Number(floorLeagueId)].filter(n => !isNaN(n) && n > 0))
+          .then(r => r, () => ({ data: null, error: null })),
+        supabase
+          .from('league_free_agents')
+          .select('player_id, player_name, pos, dropped_from_abbr')
+          .eq('status', 'available')
           .then(r => r, () => ({ data: null, error: null }))
       ]);
 
@@ -1587,6 +1592,24 @@ export default function DraftPage() {
             });
           }
         } catch {}
+      });
+
+      (dbFreeAgentsRes?.data || []).forEach((fa: any) => {
+        const pName = String(fa?.player_name || '').trim();
+        const fn = normalizeProspectName(pName);
+        const fromTeam = String(fa?.dropped_from_abbr || '').trim().toUpperCase();
+        if (fn) {
+          droppedFreeAgentsNormSet.add(fn);
+          if (fromTeam) droppedFromByNorm.set(fn, fromTeam);
+          if (!droppedFreeAgentsList.some((x) => x.norm === fn)) {
+            droppedFreeAgentsList.push({
+              playerName: pName,
+              pos: String(fa?.pos || 'F'),
+              norm: fn,
+              droppedFrom: fromTeam || undefined,
+            });
+          }
+        }
       });
 
       // Filter & classify players in rookieClassYear:
