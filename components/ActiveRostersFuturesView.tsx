@@ -714,26 +714,38 @@ export default function ActiveRostersFuturesView({
 
   const confirmedRostersByAbbr = useMemo(() => {
     const out: Record<string, { players: Array<{ playerName: string; pos: 'G' | 'F' | 'D' }>; updated_at?: string }> = {};
-    const targetRow = leaguesRows.find((l: any) => Number(l.league_id) === Number(targetConfirmLeagueId));
-    if (!targetRow?.rules_json) return out;
-    try {
-      const parsed =
-        typeof targetRow.rules_json === 'string'
-          ? JSON.parse(targetRow.rules_json)
-          : targetRow.rules_json;
-      const cr = parsed?.confirmed_rosters;
-      if (cr && typeof cr === 'object') {
-        Object.entries(cr).forEach(([abbr, val]: [string, any]) => {
-          if (val && Array.isArray(val.players)) {
-            out[abbr.toUpperCase()] = { players: val.players, updated_at: val.updated_at };
+    const candidateIds = new Set<number>([
+      Number(targetConfirmLeagueId),
+      Number(activeSeasonId),
+      leagueType === 'W' ? 41 : 54,
+    ]);
+    leaguesRows
+      .filter((l: any) => candidateIds.has(Number(l.league_id)) && l.rules_json)
+      .forEach((targetRow: any) => {
+        try {
+          const parsed =
+            typeof targetRow.rules_json === 'string'
+              ? JSON.parse(targetRow.rules_json)
+              : targetRow.rules_json;
+          const cr = parsed?.confirmed_rosters;
+          if (cr && typeof cr === 'object') {
+            Object.entries(cr).forEach(([abbr, val]: [string, any]) => {
+              const key = abbr.toUpperCase();
+              if (val && Array.isArray(val.players)) {
+                const prevTs = out[key]?.updated_at || '';
+                const nextTs = String(val.updated_at || '');
+                if (!out[key] || nextTs >= prevTs) {
+                  out[key] = { players: val.players, updated_at: val.updated_at };
+                }
+              }
+            });
           }
-        });
-      }
-    } catch {
-      // ignore malformed rules_json
-    }
+        } catch {
+          // ignore malformed rules_json
+        }
+      });
     return out;
-  }, [leaguesRows, targetConfirmLeagueId]);
+  }, [leaguesRows, targetConfirmLeagueId, activeSeasonId, leagueType]);
 
   // 3. Build complete matrix rows in exact team & positional order (2 G, 5 F, 3 D),
   //    synced with confirmed league_trades and interactive planner edits
@@ -1289,24 +1301,32 @@ export default function ActiveRostersFuturesView({
       { playerName: string; pos: 'G' | 'F' | 'D'; droppedFrom?: string; isPending?: boolean }
     >();
 
-    const targetRow = leaguesRows.find((l: any) => Number(l.league_id) === Number(targetConfirmLeagueId));
-    try {
-      const parsed =
-        typeof targetRow?.rules_json === 'string'
-          ? JSON.parse(targetRow.rules_json)
-          : targetRow?.rules_json;
-      if (Array.isArray(parsed?.free_agents)) {
-        parsed.free_agents.forEach((fa: any) => {
-          const pName = String(fa?.playerName || '').trim();
-          const k = normName(pName);
-          if (!k || activePlayerNorms.has(k)) return;
-          const pPos = (['G', 'F', 'D'].includes(String(fa?.pos || '').toUpperCase())
-            ? String(fa.pos).toUpperCase()
-            : 'F') as 'G' | 'F' | 'D';
-          faMap.set(k, { playerName: pName, pos: pPos, droppedFrom: fa?.droppedFrom });
-        });
-      }
-    } catch {}
+    const faCandidateIds = new Set<number>([
+      Number(targetConfirmLeagueId),
+      Number(activeSeasonId),
+      leagueType === 'W' ? 41 : 54,
+    ]);
+    leaguesRows
+      .filter((l: any) => faCandidateIds.has(Number(l.league_id)) && l.rules_json)
+      .forEach((targetRow: any) => {
+        try {
+          const parsed =
+            typeof targetRow.rules_json === 'string'
+              ? JSON.parse(targetRow.rules_json)
+              : targetRow.rules_json;
+          if (Array.isArray(parsed?.free_agents)) {
+            parsed.free_agents.forEach((fa: any) => {
+              const pName = String(fa?.playerName || '').trim();
+              const k = normName(pName);
+              if (!k || activePlayerNorms.has(k)) return;
+              const pPos = (['G', 'F', 'D'].includes(String(fa?.pos || '').toUpperCase())
+                ? String(fa.pos).toUpperCase()
+                : 'F') as 'G' | 'F' | 'D';
+              faMap.set(k, { playerName: pName, pos: pPos, droppedFrom: fa?.droppedFrom });
+            });
+          }
+        } catch {}
+      });
 
     Object.keys(plannerEdits.removed).forEach((sid) => {
       const parts = sid.split(':');
@@ -1368,7 +1388,7 @@ export default function ActiveRostersFuturesView({
         );
       })
       .sort((a, b) => (b.peakOvr || 0) - (a.peakOvr || 0) || a.displayPlayerName.localeCompare(b.displayPlayerName));
-  }, [allMatrixRows, leaguesRows, targetConfirmLeagueId, plannerEdits, allDbPlayersList, playerDbMap, years, searchQuery]);
+  }, [allMatrixRows, leaguesRows, targetConfirmLeagueId, activeSeasonId, leagueType, plannerEdits, allDbPlayersList, playerDbMap, years, searchQuery]);
 
   const customEditsCount = useMemo(
     () => Object.keys(plannerEdits.removed).length + Object.keys(plannerEdits.replaced).length,

@@ -2926,7 +2926,7 @@ export default function DraftPage() {
       activeFloorSeasonMeta?.leagueType === 'O' ||
       Number(floorLeagueId) === 39 ||
       Number(floorLeagueId) >= 54;
-    const targetLeagueId = isODraft ? 39 : 40;
+    const targetLeagueId = Number(floorLeagueId) || (isODraft ? 39 : 40);
     const upperAbbr = String(activeRosterTeam.abbreviation || '').trim().toUpperCase();
     const normDrop = playerName.trim().toLowerCase().replace(/[^a-z0-9]/g, '');
 
