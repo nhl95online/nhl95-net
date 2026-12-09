@@ -1021,9 +1021,21 @@ export default function NewspaperPage() {
 
       // 2. Merge / add api_stats_with_names if available
       if (statsRes.data && statsRes.data.length > 0) {
+        const rosterHasBillBaker = (rosterRes.data || []).some(
+          (r: any) => normalizeName(r.player_name) === 'billbaker'
+        );
         statsRes.data.forEach((s: any) => {
           const sName = String(s.player_name || '').trim();
           const norm = normalizeName(sName);
+          if (
+            String(s.player_id) === '1' ||
+            String(s.player_id) === '0' ||
+            sName === 'Skater' ||
+            sName === 'Goalie' ||
+            (norm === 'billbaker' && !rosterHasBillBaker)
+          ) {
+            return;
+          }
           const resolvedPPos = resolvePlayerPosition(s, newPosMap);
           const isG = resolvedPPos === 'G';
           const pId = s.player_id && String(s.player_id) !== '1' && String(s.player_id) !== '0' ? String(s.player_id) : '';
