@@ -1528,7 +1528,7 @@ export default function HomePage() {
         });
         const maxGpInSeason = freshStandings.reduce((m: number, s: any) => Math.max(m, Number(s.gp || 0)), 0);
         const maxSchedGames = Array.from(schedCountByTeam.values()).reduce((m, c) => Math.max(m, c), 0);
-        const defaultTargetGp = Math.max(maxSchedGames, maxGpInSeason, 56);
+        const defaultTargetGp = Math.max(maxSchedGames, maxGpInSeason, numericLeagueId >= 41 && numericLeagueId < 54 ? 60 : 56);
 
         const getSeasonLabelById = (sid: number) =>
           ALL_SEASONS.find((s) => s.id === Number(sid))?.label || `S${sid}`;
@@ -3170,7 +3170,7 @@ export default function HomePage() {
                   const isCutLine = index + 1 === cutIdx && standings.length > cutIdx;
                   const cutPts = Number(s.pts) || 0;
                   const cutGp = Math.max(1, Number(s.gp) || 1);
-                  const tGp = Number(s.targetGp) || 56;
+                  const tGp = Number(s.targetGp) || (selectedSeason >= 41 && selectedSeason < 54 ? 60 : 56);
                   const projLine = Math.max(cutPts, Math.round((cutPts / cutGp) * tGp));
                   const remOpps: any[] = s.remainingOpponents || [];
                   const remG = Number(s.remainingGames) || 0;

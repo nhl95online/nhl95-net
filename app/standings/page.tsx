@@ -1459,7 +1459,7 @@ export default function StandingsPage() {
     const firstOutTeam = rankedPool[activeCutoffCount] || null;
     const cutoffPts = Number(cutoffTeam.pts) || 0;
     const cutoffGp = Math.max(1, Number(cutoffTeam.gp) || 0);
-    const totalSeasonGames = gamesPerTeam > 0 ? gamesPerTeam : 56;
+    const totalSeasonGames = gamesPerTeam > 0 ? gamesPerTeam : (Number(selectedLeagueId) >= 41 && Number(selectedLeagueId) < 54 ? 60 : 56);
     const ptsPerGame = cutoffPts / cutoffGp;
     const projectedPtsRequired = Math.max(cutoffPts, Math.round(ptsPerGame * totalSeasonGames));
     const cutoffPtsPct = ((cutoffPts / (cutoffGp * 2)) * 100).toFixed(1);
