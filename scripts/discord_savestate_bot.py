@@ -4185,6 +4185,8 @@ def ingest_save_state_to_supabase(
             {"select": "player_id,player_name,team_id,league_id", "team_id": f"in.({home_team_id},{away_team_id})"},
         )
 
+    _player_db_cache: Dict[str, int] = {}
+
     def get_player_id(name: str, team_id: int) -> int:
         if not name or name == "--":
             return 1
@@ -4212,6 +4214,33 @@ def ingest_save_state_to_supabase(
             if int(r.get("team_id") or 0) == int(team_id) and (r_name == clean or (len(last_name) > 2 and last_name in r_name)):
                 return int(r["player_id"])
 
+        if clean in _player_db_cache:
+            return _player_db_cache[clean]
+
+        try:
+            db_exact = supabase.select(
+                "league_player_database",
+                {"select": "player_id,player_name", "player_name": f"ilike.{name.strip()}", "order": "player_id.desc", "limit": "5"},
+            ) or []
+            if db_exact and db_exact[0].get("player_id"):
+                pid_val = int(db_exact[0]["player_id"])
+                _player_db_cache[clean] = pid_val
+                return pid_val
+            if len(last_name) > 2:
+                db_partial = supabase.select(
+                    "league_player_database",
+                    {"select": "player_id,player_name", "player_name": f"ilike.*{last_name}*", "order": "player_id.desc", "limit": "10"},
+                ) or []
+                for dr in db_partial:
+                    dn = (dr.get("player_name") or "").strip().lower()
+                    if dn == clean or clean in dn or dn in clean:
+                        pid_val = int(dr["player_id"])
+                        _player_db_cache[clean] = pid_val
+                        return pid_val
+        except Exception:
+            pass
+
+        _player_db_cache[clean] = 1
         return 1
 
     # 3. Resolve Game ID & Auto-upgrade to Playoffs if active series exists

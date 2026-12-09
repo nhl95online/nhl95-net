@@ -911,6 +911,7 @@ export default function NewspaperPage() {
           const norm = normalizeName(rawPName);
           const meta = (pId ? playerMetaMap.get(pId) : null) || (rawPName ? playerMetaMap.get(rawPName.toLowerCase()) : null) || (norm ? playerMetaMap.get(norm) : null);
           const resolvedName = meta?.player_name || rawPName || (pId ? `Player #${pId}` : (directPos === 'G' ? 'Goalie' : 'Skater'));
+          if (!resolvedName || resolvedName === 'Goalie' || resolvedName === 'Skater') return;
 
           const isG = directPos === 'G' || KNOWN_GOALIES_SET.has(normalizeName(resolvedName)) || (Number(row.shots_against || 0) > 0 || Number(row.saves || 0) > 0);
           const key = (isG ? 'G_' : 'S_') + (pId ? pId : (normalizeName(resolvedName) + '_' + String(row.team_id || '')));

@@ -114,6 +114,28 @@ export async function POST(req: NextRequest) {
       .select('player_id, player_name, team_id, league_id')
       .in('team_id', [homeTeamId, awayTeamId]);
 
+    const allPlayerNames = Array.from(
+      new Set(
+        [
+          ...(game?.awaySkaters || []).map((s: any) => s?.name),
+          ...(game?.homeSkaters || []).map((s: any) => s?.name),
+          ...(game?.awayGoalies || []).map((g: any) => g?.name),
+          ...(game?.homeGoalies || []).map((g: any) => g?.name),
+          ...(game?.goals || []).flatMap((g: any) => [g?.scorer, g?.assist1, g?.assist2]),
+          ...(game?.penalties || []).map((p: any) => p?.player),
+        ]
+          .map((n) => String(n || '').trim())
+          .filter((n) => n && n !== '--')
+      )
+    );
+    const { data: dbPlayerMatches } = allPlayerNames.length > 0
+      ? await supabase
+          .from('league_player_database')
+          .select('player_id, player_name')
+          .in('player_name', allPlayerNames)
+          .order('player_id', { ascending: false })
+      : { data: [] as any[] };
+
     const getPlayerId = (name: string, teamId: number): number => {
       if (!name || name === '--') return 1;
       const clean = name.trim().toLowerCase();
@@ -151,7 +173,13 @@ export async function POST(req: NextRequest) {
       );
       if (historicalTeamRoster?.player_id) return Number(historicalTeamRoster.player_id);
 
-      // 5. Default fallback to 1
+      // 5. Fallback to league_player_database exact match before ever returning 1
+      const dbMatch = dbPlayerMatches?.find(
+        r => r.player_name?.trim().toLowerCase() === clean
+      );
+      if (dbMatch?.player_id) return Number(dbMatch.player_id);
+
+      // 6. Default fallback to 1
       return 1;
     };
 
