@@ -1065,6 +1065,7 @@ export default function HomePage() {
               regGoalies.push({
                 player_id: s.player_id,
                 player_name: pName,
+                is_rookie: s.is_rookie === true || s.is_rookie === 'true' || s.is_rookie === 1,
                 team_abbr: tInfo.abbr || s.team_name || '',
                 team_name: tInfo.name || s.team_name || '',
                 logo_url: s.logo_url || tInfo.logo,
@@ -1082,6 +1083,7 @@ export default function HomePage() {
               regSkaters.push({
                 player_id: s.player_id,
                 player_name: pName,
+                is_rookie: s.is_rookie === true || s.is_rookie === 'true' || s.is_rookie === 1,
                 team_abbr: tInfo.abbr || s.team_name || '',
                 team_name: tInfo.name || s.team_name || '',
                 logo_url: s.logo_url || tInfo.logo,
@@ -2876,6 +2878,7 @@ export default function HomePage() {
                   <div className="mt-1">
                     <div className="font-black text-sm uppercase leading-tight text-black">
                       {activeLeaderList[0].player_name}
+                      {activeLeaderList[0].is_rookie && <span className="text-red-600 font-black ml-0.5" title="Rookie">*</span>}
                     </div>
                     <div className="text-[10px] font-mono font-bold text-neutral-500 uppercase">
                       {activeLeaderList[0].team_name || activeLeaderList[0].team_abbr}
@@ -2914,6 +2917,7 @@ export default function HomePage() {
                           <td className="py-1.5 font-mono text-[11px] font-bold">{idx + 1}</td>
                           <td className="py-1.5 truncate max-w-[140px] font-bold text-neutral-900">
                             {p.player_name}
+                            {p.is_rookie && <span className="text-red-600 font-black ml-0.5" title="Rookie">*</span>}
                           </td>
                           <td className="py-1.5 text-center">
                             <span className="inline-flex items-center gap-1 font-mono text-[10px] font-bold">

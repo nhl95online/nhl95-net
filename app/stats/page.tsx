@@ -308,7 +308,7 @@ const StatCard = ({ title, data, category, minGP = 10, onTabClick, hoveredPlayer
         <div className="flex gap-8">
           <div className="text-center w-1/3 border-r border-gray-100 pr-4">
             <img src={top.logo_url || '/placeholder.png'} className="h-16 w-16 mx-auto mb-2 object-contain" alt="Team" />
-            <p className="font-bold text-xs truncate">{top.player_name} {(top.is_rookie === true || top.is_rookie === 'true' || top.is_rookie === 1) && <span className="text-red-600 font-black">[R]</span>}</p>
+            <p className="font-bold text-xs truncate">{top.player_name} {(top.is_rookie === true || top.is_rookie === 'true' || top.is_rookie === 1) && <span className="text-red-600 font-black" title="Rookie">*</span>}</p>
             <p className="text-[10px] text-gray-500 mb-2">{top.team_name}</p>
             <p className="text-3xl font-black text-black">{getValue(top)}</p>
           </div>
@@ -323,7 +323,7 @@ const StatCard = ({ title, data, category, minGP = 10, onTabClick, hoveredPlayer
                   onMouseLeave={() => setHoveredPlayer(null)}
                 >
                   <span className="truncate flex-1">
-                    {i + 1}. {p.player_name} {(p.is_rookie === true || p.is_rookie === 'true' || p.is_rookie === 1) && <span className="text-red-600 font-black text-[9px]">[R]</span>}
+                    {i + 1}. {p.player_name} {(p.is_rookie === true || p.is_rookie === 'true' || p.is_rookie === 1) && <span className="text-red-600 font-black" title="Rookie">*</span>}
                   </span>
                   <span className="font-black text-black ml-12">{getValue(p)}</span>
                 </div>
