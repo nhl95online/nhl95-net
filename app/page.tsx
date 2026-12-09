@@ -12,6 +12,7 @@ interface SeasonOption {
 
 // All defined seasons with their ID, code label, and league type
 const ALL_SEASONS: SeasonOption[] = [
+  { id: 41, label: 'W19', league: 'W' },
   { id: 40, label: 'W18', league: 'W' },
   { id: 39, label: 'O01', league: 'O' },
   { id: 38, label: 'W17', league: 'W' },
@@ -161,9 +162,9 @@ const getRankColorClassHome = (rank: number): string => {
 };
 
 export default function HomePage() {
-  // Defaulting to 40 (W18)
+  // Defaulting to 41 (W19) — latest active W League season
   const [selectedLeague, setSelectedLeague] = useState<string>('ALL');
-  const [selectedSeason, setSelectedSeason] = useState<number>(40);
+  const [selectedSeason, setSelectedSeason] = useState<number>(41);
   const [standings, setStandings] = useState<any[]>([]);
   const [hoveredStandingCard, setHoveredStandingCard] = useState<{
     team: any;
@@ -237,7 +238,14 @@ export default function HomePage() {
             return { id, label, league } as SeasonOption;
           })
         );
-        if (alive) setActiveSeasons(checked.filter(Boolean).sort((a: any, b: any) => b.id - a.id) as SeasonOption[]);
+        if (alive) {
+          const sortedActive = checked.filter(Boolean).sort((a: any, b: any) => b.id - a.id) as SeasonOption[];
+          setActiveSeasons(sortedActive);
+          const latestW = sortedActive.find((s) => s.league === 'W');
+          if (latestW && latestW.id > 41) {
+            setSelectedSeason(latestW.id);
+          }
+        }
       } catch {
         // keep defaults
       }
