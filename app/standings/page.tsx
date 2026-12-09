@@ -308,15 +308,24 @@ export default function StandingsPage() {
         });
       } catch {}
 
-      const activeSeasonsList = formattedList.filter((s: any) => {
-        const idNum = Number(s.league_id);
-        if (idNum <= 40) return true;
-        return loadedSeasonIds.has(String(s.league_id));
-      });
+      const leaguePriority: Record<string, number> = { W: 0, Q: 1, O: 2, V: 3, G: 4 };
+      const activeSeasonsList = formattedList
+        .filter((s: any) => {
+          const idNum = Number(s.league_id);
+          if (idNum <= 40) return true;
+          return loadedSeasonIds.has(String(s.league_id));
+        })
+        .sort((a: any, b: any) => {
+          const pa = leaguePriority[getLeaguePrefix(a)] ?? 99;
+          const pb = leaguePriority[getLeaguePrefix(b)] ?? 99;
+          if (pa !== pb) return pa - pb;
+          return Number(b.league_id) - Number(a.league_id);
+        });
 
       setSeasons(activeSeasonsList);
 
-      const latestSeason = activeSeasonsList[0];
+      const latestWSeason = activeSeasonsList.find((s: any) => getLeaguePrefix(s) === 'W');
+      const latestSeason = latestWSeason || activeSeasonsList[0];
       if (latestSeason) {
         setActiveSeasonId(latestSeason.league_id);
         setSelectedLeagueId(latestSeason.league_id);
