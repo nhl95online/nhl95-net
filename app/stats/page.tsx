@@ -570,8 +570,8 @@ export default function NewspaperPage() {
           supabase.from('league_playoff_player_stats_master').select('*').eq('league_id', sId).then(r => r, () => ({ data: null, error: null })),
           supabase.from('league_playoff_player_stats_master').select('*').eq('season_id', sId).then(r => r, () => ({ data: null, error: null })),
           supabase.from('league_rosters').select('*').eq('league_id', sId).then(r => r, () => ({ data: null, error: null })),
-          supabase.from('league_player_database').select('*').then(r => r, () => ({ data: null, error: null })),
-          supabase.from('league_teams').select('*').then(r => r, () => ({ data: null, error: null }))
+          supabase.from('league_player_database').select('player_id, player_name, pos, is_rookie, team_default').then(r => r, () => ({ data: null, error: null })),
+          supabase.from('league_teams').select('team_id, team_name, abbreviation, logo_url').then(r => r, () => ({ data: null, error: null }))
         ]);
 
         const playoffGameIds = Array.from(new Set(
@@ -834,8 +834,8 @@ export default function NewspaperPage() {
         supabase.from('api_stats_with_names').select('*').eq('league_id', sId).then(r => r, () => ({ data: null, error: null })),
         supabase.from('league_player_stats_master').select('*').eq('league_id', sId).then(r => r, () => ({ data: null, error: null })),
         supabase.from('league_rosters').select('*').eq('league_id', sId).then(r => r, () => ({ data: null, error: null })),
-        supabase.from('league_player_database').select('*').then(r => r, () => ({ data: null, error: null })),
-        supabase.from('league_teams').select('*').then(r => r, () => ({ data: null, error: null }))
+        supabase.from('league_player_database').select('player_id, player_name, pos, is_rookie, team_default').then(r => r, () => ({ data: null, error: null })),
+        supabase.from('league_teams').select('team_id, team_name, abbreviation, logo_url').then(r => r, () => ({ data: null, error: null }))
       ]);
 
       // Build team lookup map
