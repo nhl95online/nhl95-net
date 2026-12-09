@@ -947,7 +947,12 @@ class SupabaseRestClient:
                 req2 = urllib.request.Request(url, data=data, headers=self._headers(prefer, self.anon_fallback_key), method=method)
                 with urllib.request.urlopen(req2, timeout=15) as resp2:
                     return resp2.read().decode("utf-8")
-            raise
+            err_body = ""
+            try:
+                err_body = e.read().decode("utf-8", errors="replace")
+            except Exception:
+                pass
+            raise RuntimeError(f"HTTP Error {e.code}: {e.reason} [{method} {url}] {err_body}".strip()) from e
 
     def select(self, table: str, params: Dict[str, str]) -> List[Dict[str, Any]]:
         query = urllib.parse.urlencode(params, safe="(),.*")
@@ -4984,14 +4989,17 @@ def ingest_save_state_to_supabase(
             supabase.update(
                 "league_schedule",
                 {"game_id": f"eq.{final_game_id}"},
-                {"played": True, "game_meta": game_meta},
+                {"played": True},
             )
         except Exception:
-            supabase.update(
-                "league_schedule",
-                {"game_id": f"eq.{final_game_id}"},
-                {"played": "true", "game_meta": game_meta},
-            )
+            try:
+                supabase.update(
+                    "league_schedule",
+                    {"game_id": f"eq.{final_game_id}"},
+                    {"played": "true"},
+                )
+            except Exception as sched_err:
+                print(f"Non-fatal warning updating league_schedule: {sched_err}")
         recalculate_and_save_season_standings(s_id)
 
     partner_webhook_result: Dict[str, Any] = {"synced": False, "skipped": True}

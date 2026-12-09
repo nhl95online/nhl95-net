@@ -52,7 +52,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'No game data provided' }, { status: 400 });
     }
 
-    const isPlayoffMode = gameMode === 'Playoffs' || Boolean(playoffId);
+    let isPlayoffMode = gameMode === 'Playoffs' || Boolean(playoffId);
     const sId = Number(seasonId) || 40;
     const homeTeamCode = (game.homeTeam?.teamCode || 'HOME').toUpperCase();
     const awayTeamCode = (game.awayTeam?.teamCode || 'AWAY').toUpperCase();
@@ -160,6 +160,23 @@ export async function POST(req: NextRequest) {
     let resolvedPlayoffId = playoffId ? Number(playoffId) : 0;
     let finalGameNumber = gameNumber ? Number(gameNumber) : 0;
     let activePlayoffSeries: any = null;
+
+    // Auto-upgrade to Playoffs if an active incomplete playoff series exists between these two teams
+    if (!isPlayoffMode && homeTeamId && awayTeamId) {
+      const { data: activeSeriesCheck } = await supabase
+        .from('league_playoffs')
+        .select('*')
+        .eq('league_id', sId);
+      const hasActivePoMatch = (activeSeriesCheck || []).some((m: any) => {
+        if (m.is_complete) return false;
+        const mH = Number(m.home_team_id);
+        const mA = Number(m.away_team_id);
+        return mH !== mA && ((mH === homeTeamId && mA === awayTeamId) || (mH === awayTeamId && mA === homeTeamId));
+      });
+      if (hasActivePoMatch) {
+        isPlayoffMode = true;
+      }
+    }
 
     if (isPlayoffMode) {
       // Look up matching playoff series in league_playoffs for these two teams in either Home/Away order
@@ -962,8 +979,7 @@ export async function POST(req: NextRequest) {
       const schedUpdateRes = await supabase
         .from('league_schedule')
         .update({
-          played: true,
-          game_meta: gameMeta
+          played: true
         })
         .eq('game_id', finalGameId);
 
@@ -975,8 +991,7 @@ export async function POST(req: NextRequest) {
         const fallbackRes = await supabase
           .from('league_schedule')
           .update({
-            played: 'true' as any,
-            game_meta: gameMeta
+            played: 'true' as any
           })
           .eq('game_id', String(finalGameId));
 
@@ -992,8 +1007,7 @@ export async function POST(req: NextRequest) {
         await supabase
           .from('league_schedule')
           .update({
-            played: true,
-            game_meta: gameMeta
+            played: true
           })
           .eq('league_id', sId)
           .eq('home_team_id', homeTeamId)
@@ -1021,6 +1035,29 @@ export async function POST(req: NextRequest) {
       discordSent = true;
     } catch (discErr) {
       console.warn("Could not post boxscore to Discord:", discErr);
+    }
+
+    // 14. Forward W-League game data to Partner Coach's Supabase Webhook (W18, W19+, skipping Original 6)
+    let partnerSyncResult: { synced: boolean; skipped?: boolean; status?: number; error?: string; response?: any } = {
+      synced: false,
+      skipped: true
+    };
+    try {
+      partnerSyncResult = await forwardGameToPartnerWebhook({
+        game,
+        seasonId: sId,
+        homeTeamCode,
+        awayTeamCode,
+        homeTeamId,
+        awayTeamId,
+        homeCoachName,
+        awayCoachName,
+        isPlayoffMode,
+        activePlayoffSeries
+      });
+    } catch (partnerErr: any) {
+      console.warn("Non-fatal error forwarding to partner webhook:", partnerErr);
+      partnerSyncResult = { synced: false, error: partnerErr.message || String(partnerErr) };
     }
 
     const tableErrors: Record<string, string> = {};
@@ -1051,6 +1088,9 @@ export async function POST(req: NextRequest) {
         penaltiesInserted: !insertPenErr,
         penaltyRows: penaltyRows.length,
         discordBroadcast: discordSent,
+        partnerWebhookSynced: partnerSyncResult.synced,
+        partnerWebhookSkipped: partnerSyncResult.skipped,
+        partnerWebhookError: partnerSyncResult.error,
         playoffSeriesSummary: playoffSeriesSummary || undefined,
         tableErrors: Object.keys(tableErrors).length > 0 ? tableErrors : undefined
       },
@@ -1744,13 +1784,6 @@ async function sendDiscordBoxscore(params: {
         body: JSON.stringify(payload)
       });
       console.log(`✅ Discord Boxscore sent successfully via Bot API to channel ${resolvedChannelId}!`);
-    } else if (webhookUrl) {
-      await fetch(webhookUrl, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      });
-      console.log("✅ Discord Boxscore sent successfully via Webhook!");
     }
     return { success: true };
   } catch (err: any) {
@@ -1758,5 +1791,383 @@ async function sendDiscordBoxscore(params: {
     return { error: err.message };
   }
 }
+
+function formatPartnerInterval(timeStr?: string): string {
+  if (!timeStr) return '00:00:00';
+  const parts = String(timeStr).trim().split(':').map(p => parseInt(p, 10) || 0);
+  if (parts.length === 3) {
+    return `${String(parts[0]).padStart(2, '0')}:${String(parts[1]).padStart(2, '0')}:${String(parts[2]).padStart(2, '0')}`;
+  }
+  const mins = parts[0] || 0;
+  const secs = parts[1] || 0;
+  return `00:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+function formatPartnerGoalTime(timeStr?: string): string {
+  if (!timeStr) return '00:00';
+  const parts = String(timeStr).trim().split(':').map(p => parseInt(p, 10) || 0);
+  const mins = parts[0] || 0;
+  const secs = parts[1] || 0;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+function normalizePartnerScoreType(rawType?: string): string {
+  const t = String(rawType || 'EV').toUpperCase();
+  if (t.startsWith('PP')) return 'PP';
+  if (t.startsWith('SH')) return 'SH';
+  if (t.startsWith('PS')) return 'PS';
+  return 'EV';
+}
+
+async function forwardGameToPartnerWebhook(params: {
+  game: any;
+  seasonId: number;
+  homeTeamCode: string;
+  awayTeamCode: string;
+  homeTeamId: number;
+  awayTeamId: number;
+  homeCoachName: string;
+  awayCoachName: string;
+  isPlayoffMode: boolean;
+  activePlayoffSeries?: any;
+}): Promise<{ synced: boolean; skipped?: boolean; status?: number; error?: string; response?: any }> {
+  const partnerUrl = process.env.PARTNER_INGEST_URL;
+  const partnerSecret = process.env.PARTNER_WEBHOOK_SECRET;
+
+  if (!partnerUrl || !partnerSecret) {
+    return { synced: false, skipped: true };
+  }
+
+  const {
+    game,
+    seasonId,
+    homeTeamCode,
+    awayTeamCode,
+    homeTeamId,
+    awayTeamId,
+    homeCoachName,
+    awayCoachName,
+    isPlayoffMode,
+    activePlayoffSeries
+  } = params;
+
+  const lg = getLeagueCode(seasonId).toUpperCase();
+
+  // Only forward W-League games (W17, W18, W19, etc.) — skip Original 6 (O01, O02, etc.)
+  if (!lg.startsWith('W')) {
+    return { synced: false, skipped: true };
+  }
+
+  const ht = game.homeTeam || {};
+  const at = game.awayTeam || {};
+  const homeGoals = Number(ht.goals || 0);
+  const awayGoals = Number(at.goals || 0);
+
+  let payload: Record<string, any>;
+  let homeSeed = 0;
+  let awaySeed = 0;
+
+  if (isPlayoffMode) {
+
+    // Partner bracket uses overall 1-16 seeds (1 vs 16, 2 vs 15, ..., 3 TAI vs 6 WDY).
+    // Check if league_playoffs has 1-16 seeds for this season; otherwise rank all teams 1-16 overall.
+    const { data: poRows } = await supabase
+      .from('league_playoffs')
+      .select('home_team_id, away_team_id, home_team_seed, away_team_seed')
+      .eq('league_id', seasonId);
+
+    if (poRows && poRows.length > 0) {
+      const maxPoSeed = Math.max(
+        0,
+        ...poRows.map((r: any) => Math.max(Number(r.home_team_seed || 0), Number(r.away_team_seed || 0)))
+      );
+      if (maxPoSeed > 8) {
+        for (const r of poRows) {
+          const hIdR = Number(r.home_team_id || 0);
+          const aIdR = Number(r.away_team_id || 0);
+          const hSR = Number(r.home_team_seed || 0);
+          const aSR = Number(r.away_team_seed || 0);
+          if (hIdR === homeTeamId && hSR > 0 && !homeSeed) homeSeed = hSR;
+          if (aIdR === homeTeamId && aSR > 0 && !homeSeed) homeSeed = aSR;
+          if (hIdR === awayTeamId && hSR > 0 && !awaySeed) awaySeed = hSR;
+          if (aIdR === awayTeamId && aSR > 0 && !awaySeed) awaySeed = aSR;
+        }
+      }
+    }
+
+    if (!homeSeed || !awaySeed) {
+      const { data: stRows } = await supabase
+        .from('league_standings')
+        .select('team_id, pts, w, gd, gf')
+        .eq('season_id', seasonId);
+      if (stRows && stRows.length > 0) {
+        const sorted = [...stRows].sort((a: any, b: any) =>
+          (Number(b.pts || 0) - Number(a.pts || 0)) ||
+          (Number(b.w || 0) - Number(a.w || 0)) ||
+          (Number(b.gd || 0) - Number(a.gd || 0)) ||
+          (Number(b.gf || 0) - Number(a.gf || 0))
+        );
+        if (!homeSeed) {
+          const idx = sorted.findIndex((r: any) => Number(r.team_id) === homeTeamId);
+          if (idx >= 0) homeSeed = idx + 1;
+        }
+        if (!awaySeed) {
+          const idx = sorted.findIndex((r: any) => Number(r.team_id) === awayTeamId);
+          if (idx >= 0) awaySeed = idx + 1;
+        }
+      }
+    }
+
+    if ((!homeSeed || !awaySeed) && activePlayoffSeries) {
+      const sHId = Number(activePlayoffSeries.home_team_id || 0);
+      const sAId = Number(activePlayoffSeries.away_team_id || 0);
+      if (homeTeamId === sHId && activePlayoffSeries.home_team_seed && !homeSeed) {
+        homeSeed = Number(activePlayoffSeries.home_team_seed);
+      } else if (homeTeamId === sAId && activePlayoffSeries.away_team_seed && !homeSeed) {
+        homeSeed = Number(activePlayoffSeries.away_team_seed);
+      }
+      if (awayTeamId === sAId && activePlayoffSeries.away_team_seed && !awaySeed) {
+        awaySeed = Number(activePlayoffSeries.away_team_seed);
+      } else if (awayTeamId === sHId && activePlayoffSeries.home_team_seed && !awaySeed) {
+        awaySeed = Number(activePlayoffSeries.home_team_seed);
+      }
+    }
+
+    if (!homeSeed) homeSeed = 1;
+    if (!awaySeed) awaySeed = 2;
+  }
+
+  const modeStr = isPlayoffMode ? 'playoff' : 'season';
+  const scoringPlays = (game.goals || []).map((g: any, idx: number) => {
+    const play: Record<string, any> = {
+      season: lg,
+      mode: modeStr,
+      goal_num: Number(g.goalNum || idx + 1),
+      period: Number(g.period || 1),
+      g_time: formatPartnerGoalTime(g.time),
+      g_team: String(g.team || (g.side === 'Home' ? homeTeamCode : awayTeamCode)).toUpperCase(),
+      goal_player_name: String(g.scorer || ''),
+      score_type: normalizePartnerScoreType(g.type)
+    };
+    if (g.assist1 && g.assist1 !== '--') {
+      play.assist_primary_name = String(g.assist1);
+    }
+    if (g.assist2 && g.assist2 !== '--') {
+      play.assist_secondary_name = String(g.assist2);
+    }
+    return play;
+  });
+
+  const skaterRows: Record<string, any>[] = [];
+  for (const [sideCode, skList] of [
+    [homeTeamCode, game.homeSkaters || []],
+    [awayTeamCode, game.awaySkaters || []]
+  ] as const) {
+    for (const sk of skList) {
+      const sName = String(sk.name || sk.player || '').trim();
+      if (!sName) continue;
+      const sG = Number(sk.goals ?? sk.g ?? 0);
+      const sA = Number(sk.assists ?? sk.a ?? 0);
+      skaterRows.push({
+        lg,
+        type: modeStr,
+        team_code: sideCode,
+        player_name: sName,
+        goals: sG,
+        assists: sA,
+        points: Number(sk.points ?? sk.pts ?? (sG + sA)),
+        shots: Number(sk.shots ?? sk.sog ?? 0),
+        chk: Number(sk.checks ?? sk.chk ?? 0),
+        pim: Number(sk.pim ?? 0),
+        toi: formatPartnerInterval(sk.toi || '00:00')
+      });
+    }
+  }
+
+  const goalieRows: Record<string, any>[] = [];
+  for (const [sideCode, glList] of [
+    [homeTeamCode, game.homeGoalies || []],
+    [awayTeamCode, game.awayGoalies || []]
+  ] as const) {
+    for (const gl of glList) {
+      const gName = String(gl.name || gl.goalie || gl.player || '').trim();
+      if (!gName) continue;
+      const gToi = String(gl.toi || '0:00').trim();
+      const gShots = Number(gl.shots ?? gl.sa ?? 0);
+      const gSaves = Number(gl.saves ?? gl.sv ?? 0);
+      const gGa = Number(gl.ga ?? gl.goalsAgainst ?? 0);
+      if ((gToi === '0:00' || gToi === '00:00' || gToi === '0') && gShots === 0 && gSaves === 0 && gGa === 0) {
+        continue;
+      }
+      const gG = Number(gl.goals ?? gl.g ?? 0);
+      const gA = Number(gl.assists ?? gl.a ?? 0);
+      goalieRows.push({
+        lg,
+        type: modeStr,
+        team_code: sideCode,
+        player_name: gName,
+        goals: gG,
+        assists: gA,
+        points: gG + gA,
+        shots: 0,
+        goals_against: gGa,
+        saves: gSaves,
+        shots_against: gShots,
+        shutouts: gGa === 0 && gShots > 0 ? 1 : 0,
+        toi: formatPartnerInterval(gToi)
+      });
+    }
+  }
+
+  const teamStatsObj = {
+    season: lg,
+    type: modeStr,
+    home: homeTeamCode,
+    away: awayTeamCode,
+    home_score: homeGoals,
+    away_score: awayGoals,
+    home_shots: Number(ht.shots || 0),
+    away_shots: Number(at.shots || 0),
+    home_pp_g: Number(ht.ppGoals || 0),
+    away_pp_g: Number(at.ppGoals || 0),
+    home_pp_amt: Number(ht.ppTries || 0),
+    away_pp_amt: Number(at.ppTries || 0),
+    home_pp_shots: Number(ht.ppShots || 0),
+    away_pp_shots: Number(at.ppShots || 0),
+    home_pp_mins: formatPartnerInterval(ht.ppTime),
+    away_pp_mins: formatPartnerInterval(at.ppTime),
+    home_shg: Number(ht.shGoals || 0),
+    away_shg: Number(at.shGoals || 0),
+    home_pens: Number(ht.penalties || 0),
+    away_pens: Number(at.penalties || 0),
+    home_pim: Number(ht.pim || 0),
+    away_pim: Number(at.pim || 0),
+    home_fow: Number(ht.faceoffWins || 0),
+    away_fow: Number(at.faceoffWins || 0),
+    fo_total: Number(game.totalFaceoffs ?? (Number(ht.faceoffWins || 0) + Number(at.faceoffWins || 0))),
+    home_chk: Number(ht.checks || 0),
+    away_chk: Number(at.checks || 0),
+    home_attack: formatPartnerInterval(ht.attackZoneTime),
+    away_attack: formatPartnerInterval(at.attackZoneTime),
+    home_pass_attempts: Number(ht.passTries || 0),
+    away_pass_attempts: Number(at.passTries || 0),
+    home_pass_complete: Number(ht.passComps || 0),
+    away_pass_complete: Number(at.passComps || 0),
+    home_break_attempts: Number(ht.breakawayTries || 0),
+    away_break_attempts: Number(at.breakawayTries || 0),
+    home_break_goals: Number(ht.breakawayGoals || 0),
+    away_break_goals: Number(at.breakawayGoals || 0),
+    home_1xa: Number(ht.oneTimerTries || 0),
+    away_1xa: Number(at.oneTimerTries || 0),
+    home_1xg: Number(ht.oneTimerGoals || 0),
+    away_1xg: Number(at.oneTimerGoals || 0),
+    home_ps: Number(ht.penaltyShotTries || 0),
+    away_ps: Number(at.penaltyShotTries || 0),
+    home_psg: Number(ht.penaltyShotGoals || 0),
+    away_psg: Number(at.penaltyShotGoals || 0),
+    home_1p_s: Number(ht.shotsP1 || 0),
+    away_1p_s: Number(at.shotsP1 || 0),
+    home_2p_s: Number(ht.shotsP2 || 0),
+    away_2p_s: Number(at.shotsP2 || 0),
+    home_3p_s: Number(ht.shotsP3 || 0),
+    away_3p_s: Number(at.shotsP3 || 0),
+    home_ot_s: Number(ht.shotsOT || 0),
+    away_ot_s: Number(at.shotsOT || 0),
+    home_1p_g: Number(ht.goalsP1 || 0),
+    away_1p_g: Number(at.goalsP1 || 0),
+    home_2p_g: Number(ht.goalsP2 || 0),
+    away_2p_g: Number(at.goalsP2 || 0),
+    home_3p_g: Number(ht.goalsP3 || 0),
+    away_3p_g: Number(at.goalsP3 || 0),
+    home_ot_g: Number(ht.goalsOT || 0),
+    away_ot_g: Number(at.goalsOT || 0),
+    ot_flag: game.isOT ? 1 : 0,
+    total_time: formatPartnerInterval(game.gameLength || '15:00')
+  };
+
+  if (isPlayoffMode) {
+    const isHomeHigherSeed = homeSeed <= awaySeed;
+    payload = {
+      type: 'playoff',
+      lg,
+      seed_a: isHomeHigherSeed ? homeSeed : awaySeed,
+      seed_b: isHomeHigherSeed ? awaySeed : homeSeed,
+      team_code_a: isHomeHigherSeed ? homeTeamCode : awayTeamCode,
+      team_code_b: isHomeHigherSeed ? awayTeamCode : homeTeamCode,
+      score_a: isHomeHigherSeed ? homeGoals : awayGoals,
+      score_b: isHomeHigherSeed ? awayGoals : homeGoals,
+      game_date: new Date().toISOString().slice(0, 10),
+      teamStats: teamStatsObj,
+      scoring: scoringPlays,
+      skaters: skaterRows,
+      goalies: goalieRows
+    };
+  } else {
+    payload = {
+      game: {
+        lg,
+        mode: 'season',
+        home: homeTeamCode,
+        away: awayTeamCode,
+        coach_home: homeCoachName,
+        coach_away: awayCoachName,
+        score_home: homeGoals,
+        score_away: awayGoals,
+        ot: game.isOT ? 1 : 0
+      },
+      teamStats: teamStatsObj,
+      scoring: scoringPlays,
+      skaters: skaterRows,
+      goalies: goalieRows
+    };
+  }
+
+  let res = await fetch(partnerUrl, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-webhook-secret': partnerSecret
+    },
+    body: JSON.stringify(payload)
+  });
+
+  let respJson = await res.json().catch(() => ({}));
+  if (!res.ok && isPlayoffMode && res.status === 404 && String(respJson.error || '').includes('Series not found')) {
+    const swappedPayload = {
+      ...payload,
+      seed_a: payload.seed_b,
+      seed_b: payload.seed_a,
+      team_code_a: payload.team_code_b,
+      team_code_b: payload.team_code_a,
+      score_a: payload.score_b,
+      score_b: payload.score_a
+    };
+    res = await fetch(partnerUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-webhook-secret': partnerSecret
+      },
+      body: JSON.stringify(swappedPayload)
+    });
+    respJson = await res.json().catch(() => ({}));
+  }
+
+  if (!res.ok) {
+    return {
+      synced: false,
+      status: res.status,
+      error: respJson.error || `HTTP ${res.status}`,
+      response: respJson
+    };
+  }
+
+  return {
+    synced: true,
+    status: res.status,
+    response: respJson
+  };
+}
+
 
 
