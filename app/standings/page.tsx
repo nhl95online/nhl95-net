@@ -1370,11 +1370,11 @@ export default function StandingsPage() {
       : rankedPool.findIndex((t: any) => t.id === team.id);
 
     if (rankIndex === -1 || rankIndex >= activeCutoffCount) return null;
-    if (rankedPool.length <= activeCutoffCount) return 0; // Entire pool advances
+    if (rankedPool.length <= activeCutoffCount) return null;
 
     // Find the highest maximum possible points among all chasing teams below the playoff line
     const chasers = rankedPool.slice(activeCutoffCount);
-    if (chasers.length === 0) return 0;
+    if (chasers.length === 0) return null;
 
     let maxChaserPoints = 0;
     chasers.forEach((chaser: any) => {
