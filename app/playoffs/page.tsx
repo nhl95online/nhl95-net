@@ -286,12 +286,12 @@ const ModernMatchupCard = ({
       : 'bg-neutral-900 text-amber-300';
 
   const homeRowBg = isHomeSeriesWinner
-    ? (conference === 'west' ? 'bg-[#dbeafe]' : conference === 'east' ? 'bg-[#ffe4e6]' : 'bg-amber-100')
-    : (conference === 'west' ? 'bg-[#f0f7ff]' : conference === 'east' ? 'bg-[#fff5f5]' : 'bg-white');
+    ? (conference === 'west' ? 'bg-blue-50' : conference === 'east' ? 'bg-rose-50' : 'bg-amber-50')
+    : 'bg-white';
 
   const awayRowBg = isAwaySeriesWinner
-    ? (conference === 'west' ? 'bg-[#dbeafe]' : conference === 'east' ? 'bg-[#ffe4e6]' : 'bg-amber-100')
-    : (conference === 'west' ? 'bg-[#f0f7ff]' : conference === 'east' ? 'bg-[#fff5f5]' : 'bg-white');
+    ? (conference === 'west' ? 'bg-blue-50' : conference === 'east' ? 'bg-rose-50' : 'bg-amber-50')
+    : 'bg-white';
 
   const showCoach = displayMode === 'banner-coach';
   const cardWidth = showCoach ? 290 : 230;
@@ -304,10 +304,10 @@ const ModernMatchupCard = ({
     <div 
       onClick={() => onSelect && onSelect(match, label)}
       style={{ width: cardWidth, minWidth: cardWidth, maxWidth: cardWidth, height: 66 }}
-      className={`group select-none shrink-0 rounded-xs border transition-all cursor-pointer shadow-xs hover:shadow-md ${
+      className={`group select-none shrink-0 rounded-md overflow-hidden border transition-all cursor-pointer shadow-xs hover:shadow-md ${
         isChampionship
-          ? 'border-amber-600 bg-amber-50/40 ring-1 ring-amber-500/50'
-          : 'border-neutral-900 bg-white hover:border-black'
+          ? 'border-amber-400 bg-amber-50/30 ring-1 ring-amber-400/40'
+          : 'border-slate-300 bg-white hover:border-slate-500'
       }`}
     >
       <table 
@@ -315,31 +315,31 @@ const ModernMatchupCard = ({
         className="w-full h-full text-left border-collapse table-fixed"
       >
         <thead>
-          <tr className="h-[16px] bg-neutral-100 border-b border-neutral-300 text-[9px] font-sans font-semibold text-neutral-500">
+          <tr className="h-[16px] bg-slate-50 border-b border-slate-200 text-[9px] font-sans font-semibold text-slate-400">
             <th style={{ width: seedColW }} className="p-0 text-center font-mono">#</th>
             <th style={{ width: teamColWidth }} className="p-0 px-1 truncate">
               {showCoach ? (
                 <div className="flex items-center justify-between">
                   <span>Team</span>
-                  <span className="text-[8px] font-mono uppercase tracking-tight text-neutral-400">Coach</span>
+                  <span className="text-[8px] font-mono uppercase tracking-tight text-slate-400">Coach</span>
                 </div>
               ) : (
                 <span>Team</span>
               )}
             </th>
             {Array.from({ length: maxDisplayGames }).map((_, i) => (
-              <th key={`hdr-g-${i}`} style={{ width: gameColW }} className="p-0 text-center border-l border-neutral-300 font-mono">
+              <th key={`hdr-g-${i}`} style={{ width: gameColW }} className="p-0 text-center border-l border-slate-200 font-mono">
                 {i + 1}
               </th>
             ))}
-            <th style={{ width: winColW }} className="p-0 text-center border-l-2 border-neutral-900 font-mono font-bold text-neutral-900">
+            <th style={{ width: winColW }} className="p-0 text-center border-l border-slate-300 font-mono font-bold text-slate-700">
               W
             </th>
           </tr>
         </thead>
         <tbody>
           {/* Top / Home Team */}
-          <tr className={`h-[25px] border-b border-neutral-300 ${homeRowBg} transition-colors`}>
+          <tr className={`h-[25px] border-b border-slate-200 ${homeRowBg} transition-colors`}>
             <td className={`p-0 text-center font-mono font-bold text-[10px] ${seedBgColor}`}>
               {homeSeed || '—'}
             </td>
@@ -389,7 +389,7 @@ const ModernMatchupCard = ({
               const gameResult = games.find(g => g.game_number === idx + 1);
               if (!gameResult) {
                 return (
-                  <td key={`h-cell-${idx}`} className="p-0 text-center border-l border-neutral-300 font-mono text-[10px] text-neutral-400">
+                  <td key={`h-cell-${idx}`} className="p-0 text-center border-l border-slate-200 font-mono text-[10px] text-neutral-400">
                     &nbsp;
                   </td>
                 );
@@ -402,7 +402,7 @@ const ModernMatchupCard = ({
               const ot = getGameOTStatus(gameResult);
 
               return (
-                <td key={`h-cell-${idx}`} className="p-0 text-center border-l border-neutral-300 font-mono text-[11px] leading-tight">
+                <td key={`h-cell-${idx}`} className="p-0 text-center border-l border-slate-200 font-mono text-[11px] leading-tight">
                   <span className={wonGame ? 'font-black text-black' : 'font-normal text-neutral-600'}>
                     {hasScore ? topScore : ''}
                   </span>
@@ -415,7 +415,7 @@ const ModernMatchupCard = ({
               );
             })}
 
-            <td className={`p-0 text-center border-l-2 border-neutral-900 font-mono font-black text-xs ${
+            <td className={`p-0 text-center border-l border-slate-300 font-mono font-black text-xs ${
               isHomeSeriesWinner ? 'bg-neutral-950 text-white' : 'text-neutral-900'
             }`}>
               {series.homeWins}
@@ -473,7 +473,7 @@ const ModernMatchupCard = ({
               const gameResult = games.find(g => g.game_number === idx + 1);
               if (!gameResult) {
                 return (
-                  <td key={`a-cell-${idx}`} className="p-0 text-center border-l border-neutral-300 font-mono text-[10px] text-neutral-400">
+                  <td key={`a-cell-${idx}`} className="p-0 text-center border-l border-slate-200 font-mono text-[10px] text-neutral-400">
                     &nbsp;
                   </td>
                 );
@@ -486,7 +486,7 @@ const ModernMatchupCard = ({
               const ot = getGameOTStatus(gameResult);
 
               return (
-                <td key={`a-cell-${idx}`} className="p-0 text-center border-l border-neutral-300 font-mono text-[11px] leading-tight">
+                <td key={`a-cell-${idx}`} className="p-0 text-center border-l border-slate-200 font-mono text-[11px] leading-tight">
                   <span className={wonGame ? 'font-black text-black' : 'font-normal text-neutral-600'}>
                     {hasScore ? botScore : ''}
                   </span>
@@ -499,7 +499,7 @@ const ModernMatchupCard = ({
               );
             })}
 
-            <td className={`p-0 text-center border-l-2 border-neutral-900 font-mono font-black text-xs ${
+            <td className={`p-0 text-center border-l border-slate-300 font-mono font-black text-xs ${
               isAwaySeriesWinner ? 'bg-neutral-950 text-white' : 'text-neutral-900'
             }`}>
               {series.awayWins}
@@ -1452,7 +1452,7 @@ export default function PlayoffBracket() {
           `),
         supabase
           .from('leagues')
-          .select('*')
+          .select('league_id, league_name, status')
           .order('league_id', { ascending: false }),
         supabase
           .from('league_gamestats')
@@ -1497,11 +1497,22 @@ export default function PlayoffBracket() {
         }
       });
 
-      const list = Array.from(uniqueMap.values()).sort((a, b) => Number(b.league_id) - Number(a.league_id));
+      const getLeagueOrder = (name: string) => {
+        const prefix = String(name || '').trim().toUpperCase()[0] || 'W';
+        const prio: Record<string, number> = { W: 0, Q: 1, O: 2, V: 3, G: 4 };
+        return prio[prefix] ?? 99;
+      };
+      const list = Array.from(uniqueMap.values()).sort((a, b) => {
+        const pa = getLeagueOrder(a.league_name);
+        const pb = getLeagueOrder(b.league_name);
+        if (pa !== pb) return pa - pb;
+        return Number(b.league_id) - Number(a.league_id);
+      });
       setSeasons(list);
       if (list.length > 0) {
-        const latestWithPlayoffs = list.find(s => Number(s.league_id) === 40) || list.find(s => s.hasOfficialPlayoffs) || list[0];
-        setSelectedLeagueId(latestWithPlayoffs.league_id);
+        const latestW = list.find(s => String(s.league_name || '').trim().toUpperCase().startsWith('W'));
+        const defaultSeason = latestW || list.find(s => s.hasOfficialPlayoffs) || list[0];
+        setSelectedLeagueId(defaultSeason.league_id);
       }
     };
 
@@ -2388,7 +2399,7 @@ export default function PlayoffBracket() {
               {/* CONNECTOR 1: QF -> SF (Forks at Rows 0-2, 4-6, 8-10, 12-14)    */}
               {/* ------------------------------------------------------------- */}
               <div style={{ height: ROW_H * 15 }} className="w-[26px] shrink-0">
-                <svg width="26" height={ROW_H * 15} viewBox={`0 0 26 ${ROW_H * 15}`} fill="none" stroke="#0f172a" strokeWidth="2" className="overflow-visible">
+                <svg width="26" height={ROW_H * 15} viewBox={`0 0 26 ${ROW_H * 15}`} fill="none" stroke="#cbd5e1" strokeWidth="1.5" className="overflow-visible">
                   <path d={`M -1 ${centerY(0)} H 13 V ${centerY(2)} H -1`} />
                   <path d={`M 13 ${centerY(1)} H 27`} />
                   <path d={`M -1 ${centerY(4)} H 13 V ${centerY(6)} H -1`} />
@@ -2431,7 +2442,7 @@ export default function PlayoffBracket() {
               {/* CONNECTOR 2: SF -> CF (Forks at Rows 1-5 and 9-13)            */}
               {/* ------------------------------------------------------------- */}
               <div style={{ height: ROW_H * 15 }} className="w-[26px] shrink-0">
-                <svg width="26" height={ROW_H * 15} viewBox={`0 0 26 ${ROW_H * 15}`} fill="none" stroke="#0f172a" strokeWidth="2" className="overflow-visible">
+                <svg width="26" height={ROW_H * 15} viewBox={`0 0 26 ${ROW_H * 15}`} fill="none" stroke="#cbd5e1" strokeWidth="1.5" className="overflow-visible">
                   <path d={`M -1 ${centerY(1)} H 13 V ${centerY(5)} H -1`} />
                   <path d={`M 13 ${centerY(3)} H 27`} />
                   <path d={`M -1 ${centerY(9)} H 13 V ${centerY(13)} H -1`} />
@@ -2460,7 +2471,7 @@ export default function PlayoffBracket() {
               {/* CONNECTOR 3: CF -> FINALS (Fork from Row 3 to Row 11 into Row 7) */}
               {/* ------------------------------------------------------------- */}
               <div style={{ height: ROW_H * 15 }} className="w-[30px] shrink-0">
-                <svg width="30" height={ROW_H * 15} viewBox={`0 0 30 ${ROW_H * 15}`} fill="none" stroke="#0f172a" strokeWidth="2" className="overflow-visible">
+                <svg width="30" height={ROW_H * 15} viewBox={`0 0 30 ${ROW_H * 15}`} fill="none" stroke="#cbd5e1" strokeWidth="1.5" className="overflow-visible">
                   <path d={`M -1 ${centerY(3)} H 15 V ${centerY(11)} H -1`} />
                   <path d={`M 15 ${centerY(7)} H 31`} />
                 </svg>
@@ -2489,7 +2500,7 @@ export default function PlayoffBracket() {
               {/* CONNECTOR 4: FINALS -> TROPHY & WINNER SHOWCASE                */}
               {/* ------------------------------------------------------------- */}
               <div style={{ height: ROW_H * 15 }} className="w-[24px] shrink-0">
-                <svg width="24" height={ROW_H * 15} viewBox={`0 0 24 ${ROW_H * 15}`} fill="none" stroke="#0f172a" strokeWidth="2" className="overflow-visible">
+                <svg width="24" height={ROW_H * 15} viewBox={`0 0 24 ${ROW_H * 15}`} fill="none" stroke="#cbd5e1" strokeWidth="1.5" className="overflow-visible">
                   <path d={`M -1 ${centerY(7)} H 25`} />
                 </svg>
               </div>
@@ -2549,7 +2560,7 @@ export default function PlayoffBracket() {
 
               {/* Connector 1: Straight leads into CF */}
               <div style={{ height: ROW_H * 5 }} className="w-[40px] shrink-0">
-                <svg width="40" height={ROW_H * 5} viewBox={`0 0 40 ${ROW_H * 5}`} fill="none" stroke="#0f172a" strokeWidth="2" className="overflow-visible">
+                <svg width="40" height={ROW_H * 5} viewBox={`0 0 40 ${ROW_H * 5}`} fill="none" stroke="#cbd5e1" strokeWidth="1.5" className="overflow-visible">
                   <path d={`M -1 ${centerY(0)} H 41`} />
                   <path d={`M -1 ${centerY(4)} H 41`} />
                 </svg>
@@ -2568,7 +2579,7 @@ export default function PlayoffBracket() {
 
               {/* Connector 2: Fork into Finals */}
               <div style={{ height: ROW_H * 5 }} className="w-[50px] shrink-0">
-                <svg width="50" height={ROW_H * 5} viewBox={`0 0 50 ${ROW_H * 5}`} fill="none" stroke="#0f172a" strokeWidth="2" className="overflow-visible">
+                <svg width="50" height={ROW_H * 5} viewBox={`0 0 50 ${ROW_H * 5}`} fill="none" stroke="#cbd5e1" strokeWidth="1.5" className="overflow-visible">
                   <path d={`M -1 ${centerY(0)} H 25 V ${centerY(4)} H -1`} />
                   <path d={`M 25 ${centerY(2)} H 51`} />
                 </svg>
@@ -2592,7 +2603,7 @@ export default function PlayoffBracket() {
 
               {/* Connector 3: Lead into Trophy Showcase */}
               <div style={{ height: ROW_H * 5 }} className="w-[40px] shrink-0">
-                <svg width="40" height={ROW_H * 5} viewBox={`0 0 40 ${ROW_H * 5}`} fill="none" stroke="#0f172a" strokeWidth="2" className="overflow-visible">
+                <svg width="40" height={ROW_H * 5} viewBox={`0 0 40 ${ROW_H * 5}`} fill="none" stroke="#cbd5e1" strokeWidth="1.5" className="overflow-visible">
                   <path d={`M -1 ${centerY(2)} H 41`} />
                 </svg>
               </div>
@@ -2650,7 +2661,7 @@ export default function PlayoffBracket() {
 
               {/* Connector 1: Opening -> Semis */}
               <div style={{ height: ROW_H * 15 }} className="w-[40px] shrink-0">
-                <svg width="40" height={ROW_H * 15} viewBox={`0 0 40 ${ROW_H * 15}`} fill="none" stroke="#0f172a" strokeWidth="2" className="overflow-visible">
+                <svg width="40" height={ROW_H * 15} viewBox={`0 0 40 ${ROW_H * 15}`} fill="none" stroke="#cbd5e1" strokeWidth="1.5" className="overflow-visible">
                   <path d={`M -1 ${centerY(0)} H 41`} />
                   <path d={`M -1 ${centerY(2)} H 41`} />
                   <path d={`M -1 ${centerY(8)} H 41`} />
@@ -2672,7 +2683,7 @@ export default function PlayoffBracket() {
 
               {/* Connector 2: Semis -> CF */}
               <div style={{ height: ROW_H * 15 }} className="w-[40px] shrink-0">
-                <svg width="40" height={ROW_H * 15} viewBox={`0 0 40 ${ROW_H * 15}`} fill="none" stroke="#0f172a" strokeWidth="2" className="overflow-visible">
+                <svg width="40" height={ROW_H * 15} viewBox={`0 0 40 ${ROW_H * 15}`} fill="none" stroke="#cbd5e1" strokeWidth="1.5" className="overflow-visible">
                   <path d={`M -1 ${centerY(0)} H 20 V ${centerY(2)} H -1`} />
                   <path d={`M 20 ${centerY(1)} H 41`} />
                   <path d={`M -1 ${centerY(8)} H 20 V ${centerY(10)} H -1`} />
@@ -2691,7 +2702,7 @@ export default function PlayoffBracket() {
 
               {/* Connector 3: CF -> Finals */}
               <div style={{ height: ROW_H * 15 }} className="w-[50px] shrink-0">
-                <svg width="50" height={ROW_H * 15} viewBox={`0 0 50 ${ROW_H * 15}`} fill="none" stroke="#0f172a" strokeWidth="2" className="overflow-visible">
+                <svg width="50" height={ROW_H * 15} viewBox={`0 0 50 ${ROW_H * 15}`} fill="none" stroke="#cbd5e1" strokeWidth="1.5" className="overflow-visible">
                   <path d={`M -1 ${centerY(1)} H 25 V ${centerY(9)} H -1`} />
                   <path d={`M 25 ${centerY(5)} H 51`} />
                 </svg>
@@ -2708,7 +2719,7 @@ export default function PlayoffBracket() {
 
               {/* Connector 4: Finals -> Showcase */}
               <div style={{ height: ROW_H * 15 }} className="w-[40px] shrink-0">
-                <svg width="40" height={ROW_H * 15} viewBox={`0 0 40 ${ROW_H * 15}`} fill="none" stroke="#0f172a" strokeWidth="2" className="overflow-visible">
+                <svg width="40" height={ROW_H * 15} viewBox={`0 0 40 ${ROW_H * 15}`} fill="none" stroke="#cbd5e1" strokeWidth="1.5" className="overflow-visible">
                   <path d={`M -1 ${centerY(5)} H 41`} />
                 </svg>
               </div>
