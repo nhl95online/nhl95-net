@@ -570,7 +570,7 @@ export default function NewspaperPage() {
           supabase.from('league_playoff_player_stats_master').select('*').eq('league_id', sId).then(r => r, () => ({ data: null, error: null })),
           supabase.from('league_playoff_player_stats_master').select('*').eq('season_id', sId).then(r => r, () => ({ data: null, error: null })),
           supabase.from('league_rosters').select('*').eq('league_id', sId).then(r => r, () => ({ data: null, error: null })),
-          supabase.from('league_player_database').select('player_id, player_name, pos, is_rookie, team_default').then(r => r, () => ({ data: null, error: null })),
+          supabase.from('league_player_database').select('player_id, player_name, pos, rookie, team_default').then(r => r, () => ({ data: null, error: null })),
           supabase.from('league_teams').select('team_id, team_name, abbreviation, logo_url').then(r => r, () => ({ data: null, error: null }))
         ]);
 
@@ -727,7 +727,7 @@ export default function NewspaperPage() {
           const tInfo = teamMap.get(String(row.team_id)) || (meta?.team_default ? teamMap.get(meta.team_default) : null);
           const teamName = tInfo?.name || row.team_name || String(row.team_id || 'Team');
           const logoUrl = tInfo?.logo || row.logo_url || '';
-          const isRookie = meta?.is_rookie === true || meta?.is_rookie === 'true' || meta?.is_rookie === 1 || row.is_rookie === true;
+          const isRookie = meta?.rookie === true || meta?.rookie === 'true' || meta?.rookie === 1 || meta?.is_rookie === true || meta?.is_rookie === 'true' || meta?.is_rookie === 1 || row.is_rookie === true;
 
           if (!playoffAggregatedMap.has(key)) {
             playoffAggregatedMap.set(key, {
@@ -834,7 +834,7 @@ export default function NewspaperPage() {
         supabase.from('api_stats_with_names').select('*').eq('league_id', sId).then(r => r, () => ({ data: null, error: null })),
         supabase.from('league_player_stats_master').select('*').eq('league_id', sId).then(r => r, () => ({ data: null, error: null })),
         supabase.from('league_rosters').select('*').eq('league_id', sId).then(r => r, () => ({ data: null, error: null })),
-        supabase.from('league_player_database').select('player_id, player_name, pos, is_rookie, team_default').then(r => r, () => ({ data: null, error: null })),
+        supabase.from('league_player_database').select('player_id, player_name, pos, rookie, team_default').then(r => r, () => ({ data: null, error: null })),
         supabase.from('league_teams').select('team_id, team_name, abbreviation, logo_url').then(r => r, () => ({ data: null, error: null }))
       ]);
 
@@ -919,7 +919,7 @@ export default function NewspaperPage() {
           const tInfo = teamMap.get(String(row.team_id)) || (meta?.team_default ? teamMap.get(meta.team_default) : null);
           const teamName = tInfo?.name || row.team_name || 'Team';
           const logoUrl = tInfo?.logo || row.logo_url || '';
-          const isRookie = meta?.is_rookie === true || meta?.is_rookie === 'true' || meta?.is_rookie === 1 || row.is_rookie === true;
+          const isRookie = meta?.rookie === true || meta?.rookie === 'true' || meta?.rookie === 1 || meta?.is_rookie === true || meta?.is_rookie === 'true' || meta?.is_rookie === 1 || row.is_rookie === true;
 
           if (!masterAggregatedMap.has(key)) {
             masterAggregatedMap.set(key, {

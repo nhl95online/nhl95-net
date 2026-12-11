@@ -985,7 +985,7 @@ export default function HomePage() {
         if (idsForRookieOrName.length > 0) {
           const { data: pRows } = await supabase
             .from('league_player_database')
-            .select('player_id, player_name, pos, is_rookie')
+            .select('player_id, player_name, pos, rookie')
             .in('player_id', idsForRookieOrName);
           (pRows || []).forEach((p: any) => {
             const pid = Number(p.player_id);
@@ -996,7 +996,7 @@ export default function HomePage() {
                   pos: String(p.pos || '').toUpperCase()
                 });
               }
-              if (p.is_rookie === true || p.is_rookie === 'true' || p.is_rookie === 1) {
+              if (p.rookie === true || p.rookie === 'true' || p.rookie === 1 || p.is_rookie === true || p.is_rookie === 'true' || p.is_rookie === 1) {
                 rookieIdSet.add(pid);
                 rookieNameSet.add(String(p.player_name).trim().toLowerCase());
               }
