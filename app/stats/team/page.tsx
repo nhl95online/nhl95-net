@@ -62,8 +62,6 @@ interface TeamLeaderCardProps {
   subTabs: string[];
   defaultSubTab?: string;
   onTabClick: (tab: string) => void;
-  hoveredTeam: any;
-  setHoveredTeam: (team: any) => void;
   targetTabName: string;
 }
 
@@ -73,11 +71,10 @@ const TeamStatCard: React.FC<TeamLeaderCardProps> = ({
   subTabs,
   defaultSubTab,
   onTabClick,
-  hoveredTeam,
-  setHoveredTeam,
   targetTabName
 }) => {
   const [activeSubTab, setActiveSubTab] = useState(defaultSubTab || subTabs[0]);
+  const [hoveredTeam, setHoveredTeam] = useState<any>(null);
 
   const sorted = useMemo(() => {
     const list = [...data];
@@ -341,7 +338,6 @@ export default function TeamStatsPage() {
   const [teamStats, setTeamStats] = useState<any[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [sortConfig, setSortConfig] = useState<{ key: string; dir: 'asc' | 'desc' } | null>(null);
-  const [hoveredTeam, setHoveredTeam] = useState<any>(null);
 
   // 1. Fetch available leagues and seasons (only active or archived seasons, most recent at the top)
   useEffect(() => {
@@ -776,6 +772,7 @@ export default function TeamStatsPage() {
       });
 
       // 4. Aggregate detailed player stats from master and api_stats into teams
+      // Accumulate into master* fields so we don't double-count stats already parsed from gamestatsRes.
       if (masterRes.data && masterRes.data.length > 0) {
         masterRes.data.forEach((row: any) => {
           const tId = resolveTeamKey(row.team_id, row.team_name, row.coach_id);
@@ -785,17 +782,17 @@ export default function TeamStatsPage() {
           const isG = pos === 'G' || Number(row.shots_against || 0) > 0 || Number(row.saves || 0) > 0;
 
           if (isG) {
-            t.sa = Math.max(t.sa, t.sa + Number(row.shots_against || 0));
+            t.masterSa = (t.masterSa || 0) + Number(row.shots_against || 0);
             t.saves += Number(row.saves || 0);
             if (Number(row.goals_against || 0) === 0 && (Number(row.shots_against || 0) > 0 || row.is_win)) {
               t.shutouts += 1;
             }
           } else {
-            t.sog = Math.max(t.sog, t.sog + Number(row.shots || 0));
-            t.chks += Number(row.checks || 0);
-            t.pim += Number(row.pim || 0);
-            t.ppg += Number(row.pp_goals || (row.ppg ? 1 : 0) || 0);
-            t.shg += Number(row.sh_goals || (row.shg ? 1 : 0) || 0);
+            t.masterSog = (t.masterSog || 0) + Number(row.shots || 0);
+            t.masterChks = (t.masterChks || 0) + Number(row.checks || 0);
+            t.masterPim = (t.masterPim || 0) + Number(row.pim || 0);
+            t.masterPpg = (t.masterPpg || 0) + Number(row.pp_goals || (row.ppg ? 1 : 0) || 0);
+            t.masterShg = (t.masterShg || 0) + Number(row.sh_goals || (row.shg ? 1 : 0) || 0);
           }
         });
       } else if (statsRes.data && statsRes.data.length > 0) {
@@ -807,15 +804,15 @@ export default function TeamStatsPage() {
           const isG = pos === 'G' || Number(row.shots_against || row.sa || 0) > 0;
 
           if (isG) {
-            t.sa = Math.max(t.sa, t.sa + Number(row.shots_against ?? row.total_shots_against ?? row.total_sa ?? row.sa ?? 0));
+            t.masterSa = (t.masterSa || 0) + Number(row.shots_against ?? row.total_shots_against ?? row.total_sa ?? row.sa ?? 0);
             t.saves += Number(row.saves ?? row.total_saves ?? row.sv ?? 0);
             t.shutouts += Number(row.shutouts ?? 0);
           } else {
-            t.sog = Math.max(t.sog, t.sog + Number(row.total_sog ?? row.sog ?? row.shots ?? 0));
-            t.chks += Number(row.total_chks ?? row.chks ?? row.checks ?? 0);
-            t.pim += Number(row.total_pim ?? row.pim ?? 0);
-            t.ppg += Number(row.ppg ?? row.total_ppg ?? 0);
-            t.shg += Number(row.shg ?? row.total_shg ?? 0);
+            t.masterSog = (t.masterSog || 0) + Number(row.total_sog ?? row.sog ?? row.shots ?? 0);
+            t.masterChks = (t.masterChks || 0) + Number(row.total_chks ?? row.chks ?? row.checks ?? 0);
+            t.masterPim = (t.masterPim || 0) + Number(row.total_pim ?? row.pim ?? 0);
+            t.masterPpg = (t.masterPpg || 0) + Number(row.ppg ?? row.total_ppg ?? 0);
+            t.masterShg = (t.masterShg || 0) + Number(row.shg ?? row.total_shg ?? 0);
           }
         });
       }
@@ -831,16 +828,20 @@ export default function TeamStatsPage() {
         const gfPerGame = gp > 0 ? Number((gf / gp).toFixed(2)) : 0;
         const gaPerGame = gp > 0 ? Number((ga / gp).toFixed(2)) : 0;
 
-        // Auto fallback calculation for shots if not captured per player
-        const sog = t.sog > 0 ? t.sog : (gf * 4 || 0);
-        const sa = t.sa > 0 ? t.sa : (ga * 4 || 0);
+        // Prefer detailed player-aggregated totals when present, else game-level stats, else fallback
+        const sog = (t.masterSog || 0) > 0 ? t.masterSog : (t.sog > 0 ? t.sog : (gf * 4 || 0));
+        const sa = (t.masterSa || 0) > 0 ? t.masterSa : (t.sa > 0 ? t.sa : (ga * 4 || 0));
         const saves = t.saves > 0 ? t.saves : Math.max(0, sa - ga);
+        const pim = (t.masterPim || 0) > 0 ? t.masterPim : t.pim;
+        const chks = (t.masterChks || 0) > 0 ? t.masterChks : t.chks;
+        const ppg = (t.masterPpg || 0) > 0 ? t.masterPpg : t.ppg;
+        const shg = (t.masterShg || 0) > 0 ? t.masterShg : t.shg;
         const sogPerGame = gp > 0 ? Number((sog / gp).toFixed(1)) : 0;
         const saPerGame = gp > 0 ? Number((sa / gp).toFixed(1)) : 0;
         const shPct = sog > 0 ? Number(((gf / sog) * 100).toFixed(1)) : 0;
         const svPct = sa > 0 ? Number((saves / sa).toFixed(3)) : 0;
-        const pimPerGame = gp > 0 ? Number((t.pim / gp).toFixed(1)) : 0;
-        const chksPerGame = gp > 0 ? Number((t.chks / gp).toFixed(1)) : 0;
+        const pimPerGame = gp > 0 ? Number((pim / gp).toFixed(1)) : 0;
+        const chksPerGame = gp > 0 ? Number((chks / gp).toFixed(1)) : 0;
 
         // Calculate streaks & L10 if available
         let streakStr = t.streak || '-';
@@ -879,6 +880,10 @@ export default function TeamStatsPage() {
           sog,
           sa,
           saves,
+          pim,
+          chks,
+          ppg,
+          shg,
           sog_per_game: sogPerGame,
           sa_per_game: saPerGame,
           sh_pct: shPct,
@@ -943,7 +948,6 @@ export default function TeamStatsPage() {
     setSelectedLeagueType('ALL');
     setSelectedTeamFilter('All');
     setSortConfig(null);
-    setHoveredTeam(null);
     if (leagues.length > 0) {
       const latestId = String(leagues[0].league_id);
       setSelectedLeague(latestId);
@@ -1202,8 +1206,6 @@ export default function TeamStatsPage() {
                 subTabs={['PTS', 'Wins', 'OTW', 'P%', 'DIFF']}
                 defaultSubTab="PTS"
                 onTabClick={(tab) => setActiveTab(tab as any)}
-                hoveredTeam={hoveredTeam}
-                setHoveredTeam={setHoveredTeam}
                 targetTabName="All Teams"
               />
 
@@ -1214,8 +1216,6 @@ export default function TeamStatsPage() {
                 subTabs={['GF', 'GF/G', 'SOG', 'SH%']}
                 defaultSubTab="GF"
                 onTabClick={(tab) => setActiveTab(tab as any)}
-                hoveredTeam={hoveredTeam}
-                setHoveredTeam={setHoveredTeam}
                 targetTabName="Offense"
               />
 
@@ -1226,8 +1226,6 @@ export default function TeamStatsPage() {
                 subTabs={['GA', 'GA/G', 'SA', 'SV%']}
                 defaultSubTab="GA"
                 onTabClick={(tab) => setActiveTab(tab as any)}
-                hoveredTeam={hoveredTeam}
-                setHoveredTeam={setHoveredTeam}
                 targetTabName="Defense"
               />
 
@@ -1238,8 +1236,6 @@ export default function TeamStatsPage() {
                 subTabs={['PPG', 'SHG', 'PIM', 'CHKS', 'SO']}
                 defaultSubTab="PPG"
                 onTabClick={(tab) => setActiveTab(tab as any)}
-                hoveredTeam={hoveredTeam}
-                setHoveredTeam={setHoveredTeam}
                 targetTabName="Special Teams"
               />
             </div>
