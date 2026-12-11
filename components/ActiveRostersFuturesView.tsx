@@ -492,7 +492,7 @@ export default function ActiveRostersFuturesView({
     async function loadTeamsMeta() {
       try {
         const [teamsRes, coachesRes, tradesRes, leaguesRes, draftsRes, dbFaRes] = await Promise.all([
-          supabase.from('league_teams').select('*').in('league_id', [38, 39, 40, 41]).order('league_id', { ascending: true }),
+          supabase.from('league_teams').select('*').in('league_id', [38, 39, 40, 41, 54]).order('league_id', { ascending: true }),
           supabase.from('league_coaches').select('coach_id, coach_name'),
           supabase.from('league_trades').select('*').order('trade id', { ascending: true }),
           supabase.from('leagues').select('league_id, league_name, status, rules_json'),
@@ -542,37 +542,34 @@ export default function ActiveRostersFuturesView({
 
         setTeamsMetaByAbbr(map);
 
-        // Fetch league_rosters for any expansion teams (e.g. BKN / SUN in league_id 40/41) not in static W_SEASON_CONFIG
-        const staticAbbrSet = new Set(Object.values(W_SEASON_CONFIG.teamCodes || {}));
-        const expansionEntries = Object.entries(map).filter(
-          ([abbr, meta]) => !staticAbbrSet.has(abbr) && meta.team_id && (abbr === 'BKN' || abbr === 'SUN' || meta.league_id === 41)
-        );
-        if (expansionEntries.length > 0) {
-          const expTeamIds = expansionEntries.map(([, m]) => Number(m.team_id));
-          const { data: expRosters } = await supabase
-            .from('league_rosters')
-            .select('team_id, player_name, pos')
-            .in('team_id', expTeamIds)
-            .in('league_id', [40, 41]);
+        // Fetch league_rosters for ALL teams in the active season (e.g. W19 = 41, O02 = 54)
+        const targetDbLeagueId = leagueType === 'W' ? 41 : 54;
+        const seasonTeamsList = (teamsRes.data || []).filter((t: any) => Number(t.league_id) === targetDbLeagueId);
+        const fallbackTeamsList = seasonTeamsList.length > 0 ? seasonTeamsList : (teamsRes.data || []);
+        const abbrByTid = new Map<number, string>();
+        fallbackTeamsList.forEach((t: any) => {
+          const a = String(t.abbreviation || '').trim().toUpperCase();
+          if (t.team_id && a) abbrByTid.set(Number(t.team_id), a);
+        });
+        const { data: seasonDbRosters } = await supabase
+          .from('league_rosters')
+          .select('team_id, player_name, pos')
+          .eq('league_id', targetDbLeagueId);
 
-          if (!cancelled && expRosters) {
-            const byAbbr: Record<string, Array<{ name: string; pos: 'G' | 'F' | 'D' }>> = {};
-            const abbrByTid = new Map<number, string>(
-              expansionEntries.map(([abbr, m]) => [Number(m.team_id), abbr])
-            );
-            expRosters.forEach((r: any) => {
-              const a = abbrByTid.get(Number(r.team_id));
-              const pName = String(r.player_name || '').trim();
-              if (!a || !pName || pName === '--') return;
-              const rawPos = String(r.pos || 'F').trim().toUpperCase();
-              const pos: 'G' | 'F' | 'D' = rawPos === 'G' ? 'G' : rawPos.includes('D') ? 'D' : 'F';
-              if (!byAbbr[a]) byAbbr[a] = [];
-              if (!byAbbr[a].some((x) => normName(x.name) === normName(pName))) {
-                byAbbr[a].push({ name: pName, pos });
-              }
-            });
-            setExpansionDbRostersByAbbr(byAbbr);
-          }
+        if (!cancelled && seasonDbRosters) {
+          const byAbbr: Record<string, Array<{ name: string; pos: 'G' | 'F' | 'D' }>> = {};
+          seasonDbRosters.forEach((r: any) => {
+            const a = abbrByTid.get(Number(r.team_id));
+            const pName = String(r.player_name || '').trim();
+            if (!a || !pName || pName === '--') return;
+            const rawPos = String(r.pos || 'F').trim().toUpperCase();
+            const pos: 'G' | 'F' | 'D' = rawPos === 'G' ? 'G' : rawPos.includes('D') ? 'D' : 'F';
+            if (!byAbbr[a]) byAbbr[a] = [];
+            if (!byAbbr[a].some((x) => normName(x.name) === normName(pName))) {
+              byAbbr[a].push({ name: pName, pos });
+            }
+          });
+          setExpansionDbRostersByAbbr(byAbbr);
         }
       } catch (e) {
         console.error('Error loading teams metadata for league rosters view:', e);
@@ -779,32 +776,34 @@ export default function ActiveRostersFuturesView({
           defensemen: 3,
         };
       const numForwards = posCounts.forwards || 5;
-      const teamGoalies = (goaliesByTeam[abbr] || [])
-        .map((n: string) => String(n || '').trim())
-        .filter((n: string) => n && n !== '--')
-        .map((name: string): TeamSlotEntry => ({ name, pos: 'G' }));
+      const dbRosterList = expansionDbRostersByAbbr[abbr] || [];
+      let teamGoalies: TeamSlotEntry[] = [];
+      let teamForwards: TeamSlotEntry[] = [];
+      let teamDefense: TeamSlotEntry[] = [];
 
-      const teamSkaters = (skatersByTeam[abbr] || [])
-        .map((n: string) => String(n || '').trim())
-        .filter((n: string) => n && n !== '--');
-
-      const teamForwards: TeamSlotEntry[] = [];
-      const teamDefense: TeamSlotEntry[] = [];
-      teamSkaters.forEach((name: string, idx: number) => {
-        if (idx < numForwards) {
-          teamForwards.push({ name, pos: 'F' });
-        } else {
-          teamDefense.push({ name, pos: 'D' });
-        }
-      });
-
-      // If no static roster exists (e.g. W19 expansion teams BKN / SUN), seed from DB league_rosters
-      if (teamGoalies.length === 0 && teamForwards.length === 0 && teamDefense.length === 0) {
-        const expList = expansionDbRostersByAbbr[abbr] || [];
-        expList.forEach((item) => {
+      if (dbRosterList.length > 0) {
+        // Prefer live DB league_rosters for the active season (e.g. W19 = 41) over static Season 40 config
+        dbRosterList.forEach((item) => {
           if (item.pos === 'G') teamGoalies.push({ name: item.name, pos: 'G' });
           else if (item.pos === 'D') teamDefense.push({ name: item.name, pos: 'D' });
           else teamForwards.push({ name: item.name, pos: 'F' });
+        });
+      } else {
+        teamGoalies = (goaliesByTeam[abbr] || [])
+          .map((n: string) => String(n || '').trim())
+          .filter((n: string) => n && n !== '--')
+          .map((name: string): TeamSlotEntry => ({ name, pos: 'G' }));
+
+        const teamSkaters = (skatersByTeam[abbr] || [])
+          .map((n: string) => String(n || '').trim())
+          .filter((n: string) => n && n !== '--');
+
+        teamSkaters.forEach((name: string, idx: number) => {
+          if (idx < numForwards) {
+            teamForwards.push({ name, pos: 'F' });
+          } else {
+            teamDefense.push({ name, pos: 'D' });
+          }
         });
       }
 
