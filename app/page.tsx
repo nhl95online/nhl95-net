@@ -970,23 +970,46 @@ export default function HomePage() {
           }
         });
 
-        if (unknownIds.size > 0) {
-          const idsArr = Array.from(unknownIds).filter(id => !playerDbMap.has(id)).slice(0, 500);
-          if (idsArr.length > 0) {
-            const { data: pRows } = await supabase
-              .from('league_player_database')
-              .select('player_id, player_name, pos')
-              .in('player_id', idsArr);
-            (pRows || []).forEach((p: any) => {
-              if (p.player_id && p.player_name) {
-                playerDbMap.set(Number(p.player_id), {
+        const rookieIdSet = new Set<number>();
+        const rookieNameSet = new Set<string>();
+        apiStatsData.forEach((s: any) => {
+          const pid = Number(s.player_id);
+          if (pid > 1) unknownIds.add(pid);
+          if (s.is_rookie === true || s.is_rookie === 'true' || s.is_rookie === 1) {
+            if (pid > 1) rookieIdSet.add(pid);
+            if (s.player_name) rookieNameSet.add(String(s.player_name).trim().toLowerCase());
+          }
+        });
+
+        const idsForRookieOrName = Array.from(unknownIds).filter(id => id > 1).slice(0, 500);
+        if (idsForRookieOrName.length > 0) {
+          const { data: pRows } = await supabase
+            .from('league_player_database')
+            .select('player_id, player_name, pos, is_rookie')
+            .in('player_id', idsForRookieOrName);
+          (pRows || []).forEach((p: any) => {
+            const pid = Number(p.player_id);
+            if (pid && p.player_name) {
+              if (!playerDbMap.has(pid)) {
+                playerDbMap.set(pid, {
                   name: String(p.player_name).trim(),
                   pos: String(p.pos || '').toUpperCase()
                 });
               }
-            });
-          }
+              if (p.is_rookie === true || p.is_rookie === 'true' || p.is_rookie === 1) {
+                rookieIdSet.add(pid);
+                rookieNameSet.add(String(p.player_name).trim().toLowerCase());
+              }
+            }
+          });
         }
+
+        const isPlayerRookie = (pid: number, name: string, rawFlag?: any) =>
+          rawFlag === true ||
+          rawFlag === 'true' ||
+          rawFlag === 1 ||
+          (pid > 1 && rookieIdSet.has(pid)) ||
+          (Boolean(name) && rookieNameSet.has(name.trim().toLowerCase()));
 
         const aggregateMasterRows = (rows: any[]) => {
           const map = new Map<string, any>();
@@ -1004,6 +1027,7 @@ export default function HomePage() {
               map.set(key, {
                 player_id: pid,
                 player_name: pName,
+                is_rookie: isPlayerRookie(pid, pName, r.is_rookie),
                 team_id: r.team_id,
                 team_abbr: tInfo.abbr,
                 team_name: tInfo.name,
@@ -1073,7 +1097,7 @@ export default function HomePage() {
               regGoalies.push({
                 player_id: s.player_id,
                 player_name: pName,
-                is_rookie: s.is_rookie === true || s.is_rookie === 'true' || s.is_rookie === 1,
+                is_rookie: isPlayerRookie(Number(s.player_id), pName, s.is_rookie),
                 team_abbr: tInfo.abbr || s.team_name || '',
                 team_name: tInfo.name || s.team_name || '',
                 logo_url: s.logo_url || tInfo.logo,
@@ -1091,7 +1115,7 @@ export default function HomePage() {
               regSkaters.push({
                 player_id: s.player_id,
                 player_name: pName,
-                is_rookie: s.is_rookie === true || s.is_rookie === 'true' || s.is_rookie === 1,
+                is_rookie: isPlayerRookie(Number(s.player_id), pName, s.is_rookie),
                 team_abbr: tInfo.abbr || s.team_name || '',
                 team_name: tInfo.name || s.team_name || '',
                 logo_url: s.logo_url || tInfo.logo,
