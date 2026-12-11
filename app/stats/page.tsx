@@ -308,7 +308,7 @@ const StatCard = ({ title, data, category, minGP = 10, onTabClick, hoveredPlayer
         <div className="flex gap-8">
           <div className="text-center w-1/3 border-r border-gray-100 pr-4">
             <img src={top.logo_url || '/placeholder.png'} className="h-16 w-16 mx-auto mb-2 object-contain" alt="Team" />
-            <p className="font-bold text-xs truncate">{top.player_name} {(top.is_rookie === true || top.is_rookie === 'true' || top.is_rookie === 1) && <span className="text-red-600 font-black" title="Rookie">*</span>}</p>
+            <p className="font-bold text-xs truncate">{top.player_name} {(top.is_rookie === true || top.is_rookie === 'true' || top.is_rookie === 1) && <span className="text-red-600 font-black" title="Rookie">(R)</span>}</p>
             <p className="text-[10px] text-gray-500 mb-2">{top.team_name}</p>
             <p className="text-3xl font-black text-black">{getValue(top)}</p>
           </div>
@@ -323,7 +323,7 @@ const StatCard = ({ title, data, category, minGP = 10, onTabClick, hoveredPlayer
                   onMouseLeave={() => setHoveredPlayer(null)}
                 >
                   <span className="truncate flex-1">
-                    {i + 1}. {p.player_name} {(p.is_rookie === true || p.is_rookie === 'true' || p.is_rookie === 1) && <span className="text-red-600 font-black" title="Rookie">*</span>}
+                    {i + 1}. {p.player_name} {(p.is_rookie === true || p.is_rookie === 'true' || p.is_rookie === 1) && <span className="text-red-600 font-black text-[9px]" title="Rookie">(R)</span>}
                   </span>
                   <span className="font-black text-black ml-12">{getValue(p)}</span>
                 </div>
@@ -565,12 +565,11 @@ export default function NewspaperPage() {
 
     try {
       if (mode === 'playoffs') {
-        const [poGamesRes, poMasterByLeagueRes, poMasterBySeasonRes, rosterRes, playerDbRes, teamsRes] = await Promise.all([
+        const [poGamesRes, poMasterByLeagueRes, poMasterBySeasonRes, rosterRes, teamsRes] = await Promise.all([
           supabase.from('league_playoff_gamestats').select('game_id, league_id, home_team_id, away_team_id, home_score, away_score').eq('league_id', sId).then(r => r, () => ({ data: null, error: null })),
           supabase.from('league_playoff_player_stats_master').select('*').eq('league_id', sId).then(r => r, () => ({ data: null, error: null })),
           supabase.from('league_playoff_player_stats_master').select('*').eq('season_id', sId).then(r => r, () => ({ data: null, error: null })),
           supabase.from('league_rosters').select('*').eq('league_id', sId).then(r => r, () => ({ data: null, error: null })),
-          supabase.from('league_player_database').select('player_id, player_name, pos, rookie, team_default').then(r => r, () => ({ data: null, error: null })),
           supabase.from('league_teams').select('team_id, team_name, abbreviation, logo_url').then(r => r, () => ({ data: null, error: null }))
         ]);
 
@@ -590,6 +589,16 @@ export default function NewspaperPage() {
           poMasterByGamesData = byGamesRes.data || [];
           poScoringData = scoringRes.data || [];
         }
+
+        const poPlayerIds = Array.from(new Set([
+          ...(poMasterByLeagueRes.data || []).map((r: any) => Number(r.player_id)),
+          ...(poMasterBySeasonRes.data || []).map((r: any) => Number(r.player_id)),
+          ...poMasterByGamesData.map((r: any) => Number(r.player_id)),
+          ...(rosterRes.data || []).map((r: any) => Number(r.player_id)),
+        ].filter((id) => !isNaN(id) && id > 1)));
+        const playerDbRes = poPlayerIds.length > 0
+          ? await supabase.from('league_player_database').select('player_id, player_name, pos, rookie, team_default').in('player_id', poPlayerIds).then(r => r, () => ({ data: null, error: null }))
+          : { data: [] as any[], error: null };
 
         // Build team lookup map
         const teamMap = new Map<string, { name: string; logo: string; abbr: string }>();
@@ -830,13 +839,21 @@ export default function NewspaperPage() {
       }
 
       // Parallel fetch with individual catches so missing views never break Promise.all
-      const [statsRes, masterRes, rosterRes, playerDbRes, teamsRes] = await Promise.all([
+      const [statsRes, masterRes, rosterRes, teamsRes] = await Promise.all([
         supabase.from('api_stats_with_names').select('*').eq('league_id', sId).then(r => r, () => ({ data: null, error: null })),
         supabase.from('league_player_stats_master').select('*').eq('league_id', sId).then(r => r, () => ({ data: null, error: null })),
         supabase.from('league_rosters').select('*').eq('league_id', sId).then(r => r, () => ({ data: null, error: null })),
-        supabase.from('league_player_database').select('player_id, player_name, pos, rookie, team_default').then(r => r, () => ({ data: null, error: null })),
         supabase.from('league_teams').select('team_id, team_name, abbreviation, logo_url').then(r => r, () => ({ data: null, error: null }))
       ]);
+
+      const regPlayerIds = Array.from(new Set([
+        ...(statsRes.data || []).map((r: any) => Number(r.player_id)),
+        ...(masterRes.data || []).map((r: any) => Number(r.player_id)),
+        ...(rosterRes.data || []).map((r: any) => Number(r.player_id)),
+      ].filter((id) => !isNaN(id) && id > 1)));
+      const playerDbRes = regPlayerIds.length > 0
+        ? await supabase.from('league_player_database').select('player_id, player_name, pos, rookie, team_default').in('player_id', regPlayerIds).then(r => r, () => ({ data: null, error: null }))
+        : { data: [] as any[], error: null };
 
       // Build team lookup map
       const teamMap = new Map<string, { name: string; logo: string; abbr: string }>();

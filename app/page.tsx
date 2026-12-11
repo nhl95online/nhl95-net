@@ -2910,7 +2910,7 @@ export default function HomePage() {
                   <div className="mt-1">
                     <div className="font-black text-sm uppercase leading-tight text-black">
                       {activeLeaderList[0].player_name}
-                      {activeLeaderList[0].is_rookie && <span className="text-red-600 font-black ml-0.5" title="Rookie">*</span>}
+                      {activeLeaderList[0].is_rookie && <span className="text-red-600 font-black ml-1" title="Rookie">(R)</span>}
                     </div>
                     <div className="text-[10px] font-mono font-bold text-neutral-500 uppercase">
                       {activeLeaderList[0].team_name || activeLeaderList[0].team_abbr}
@@ -2949,7 +2949,7 @@ export default function HomePage() {
                           <td className="py-1.5 font-mono text-[11px] font-bold">{idx + 1}</td>
                           <td className="py-1.5 truncate max-w-[140px] font-bold text-neutral-900">
                             {p.player_name}
-                            {p.is_rookie && <span className="text-red-600 font-black ml-0.5" title="Rookie">*</span>}
+                            {p.is_rookie && <span className="text-red-600 font-black ml-1" title="Rookie">(R)</span>}
                           </td>
                           <td className="py-1.5 text-center">
                             <span className="inline-flex items-center gap-1 font-mono text-[10px] font-bold">
