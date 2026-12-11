@@ -5049,6 +5049,107 @@ def ingest_save_state_to_supabase(
         print(f"Non-fatal warning forwarding to partner webhook: {pw_err}")
         partner_webhook_result = {"synced": False, "error": str(pw_err)}
 
+    # Push raw game, scoring, penalty, and player stats to Google Sheets if configured
+    gs_webhook = os.getenv("GOOGLE_SHEETS_WEBHOOK_URL", "").strip()
+    if gs_webhook:
+        try:
+            season_yr = SEASON_ID_TO_YEAR.get(s_id, 2013 + max(0, s_id - 40))
+            sub_lg = get_league_code(s_id)
+            g_type = "Playoffs" if is_playoff_mode else "Season"
+            gs_raw_data = {
+                "GameID": final_game_id,
+                "League_ID": s_id,
+                "SubLeague": sub_lg,
+                "Season": season_yr,
+                "Type": g_type,
+                "Matchup": f"{home_team_code} / {away_team_code}",
+                "Home": home_team_code,
+                "Away": away_team_code,
+                "H_Sh": int(ht.get("shots") or 0), "H_Pen": int(ht.get("penalties") or 0), "H_Pim": int(ht.get("pim") or 0),
+                "H_Atk": str(ht.get("attackZoneTime") or "0:00"), "H_G": int(ht.get("goals") or 0), "H_Fow": int(ht.get("faceoffWins") or 0),
+                "H_Chk": int(ht.get("checks") or 0), "H_PsA": int(ht.get("passTries") or 0), "H_PCm": int(ht.get("passComps") or 0),
+                "H_PPm": str(ht.get("ppTime") or "0:00"), "H_PPg": int(ht.get("ppGoals") or 0), "H_PPa": int(ht.get("ppTries") or 0),
+                "H_PPs": int(ht.get("ppShots") or 0), "H_SHg": int(ht.get("shGoals") or 0),
+                "H_BkA": int(ht.get("breakawayTries") or 0), "H_BkAg": int(ht.get("breakawayGoals") or 0),
+                "H_1xA": int(ht.get("oneTimerTries") or 0), "H_1xG": int(ht.get("oneTimerGoals") or 0),
+                "H_PnS": int(ht.get("penaltyShotTries") or 0), "H_PnG": int(ht.get("penaltyShotGoals") or 0),
+                "H_1S": int(ht.get("shotsP1") or 0), "H_2S": int(ht.get("shotsP2") or 0), "H_3S": int(ht.get("shotsP3") or 0), "H_OS": int(ht.get("shotsOT") or 0),
+                "H_1G": int(ht.get("goalsP1") or 0), "H_2G": int(ht.get("goalsP2") or 0), "H_3G": int(ht.get("goalsP3") or 0), "H_OG": int(ht.get("goalsOT") or 0),
+                "A_Sh": int(at.get("shots") or 0), "A_Pen": int(at.get("penalties") or 0), "A_Pim": int(at.get("pim") or 0),
+                "A_Atk": str(at.get("attackZoneTime") or "0:00"), "A_G": int(at.get("goals") or 0), "A_Fow": int(at.get("faceoffWins") or 0),
+                "A_Chk": int(at.get("checks") or 0), "A_PsA": int(at.get("passTries") or 0), "A_PCm": int(at.get("passComps") or 0),
+                "A_PPm": str(at.get("ppTime") or "0:00"), "A_PPg": int(at.get("ppGoals") or 0), "A_PPa": int(at.get("ppTries") or 0),
+                "A_PPs": int(at.get("ppShots") or 0), "A_SHg": int(at.get("shGoals") or 0),
+                "A_BkA": int(at.get("breakawayTries") or 0), "A_BkAg": int(at.get("breakawayGoals") or 0),
+                "A_1xA": int(at.get("oneTimerTries") or 0), "A_1xG": int(at.get("oneTimerGoals") or 0),
+                "A_PnS": int(at.get("penaltyShotTries") or 0), "A_PnG": int(at.get("penaltyShotGoals") or 0),
+                "A_1S": int(at.get("shotsP1") or 0), "A_2S": int(at.get("shotsP2") or 0), "A_3S": int(at.get("shotsP3") or 0), "A_OS": int(at.get("shotsOT") or 0),
+                "A_1G": int(at.get("goalsP1") or 0), "A_2G": int(at.get("goalsP2") or 0), "A_3G": int(at.get("goalsP3") or 0), "A_OG": int(at.get("goalsOT") or 0),
+                "TFO": int(game.get("totalFaceoffs") or 0), "OT": "Y" if game.get("isOT") else "N", "Time": str(game.get("gameLength") or "15:00"),
+            }
+            gs_scoring = [
+                {
+                    "League": s_id, "SubLeague": sub_lg, "Year": season_yr, "Type": g_type, "GameID": final_game_id,
+                    "GoalNum": idx + 1, "Period": int(g.get("period") or 1), "TIME": str(g.get("time") or ""),
+                    "TEAM": home_team_code if g.get("side") == "Home" else away_team_code,
+                    "GOALscorer": str(g.get("scorer") or ""),
+                    "ASSIST1": str(g.get("assist1")) if g.get("assist1") and g.get("assist1") != "--" else "",
+                    "ASSIST2": str(g.get("assist2")) if g.get("assist2") and g.get("assist2") != "--" else "",
+                    "TYPE": str(g.get("type") or "EV"),
+                }
+                for idx, g in enumerate(game.get("goals") or [])
+            ]
+            gs_penalties = [
+                {
+                    "League": s_id, "SubLeague": sub_lg, "Season": season_yr, "Type": g_type, "GameID": final_game_id,
+                    "PenNum": idx + 1, "PERIOD": int(p.get("period") or 1), "TIME": str(p.get("time") or ""),
+                    "TEAM": home_team_code if p.get("side") == "Home" else away_team_code,
+                    "Penalty": str(p.get("player") or ""), "PenType": str(p.get("type") or ""),
+                }
+                for idx, p in enumerate(game.get("penalties") or [])
+            ]
+            gs_players = []
+            for plist, tcode, is_g in [
+                (game.get("awaySkaters") or [], away_team_code, False),
+                (game.get("homeSkaters") or [], home_team_code, False),
+                (game.get("awayGoalies") or [], away_team_code, True),
+                (game.get("homeGoalies") or [], home_team_code, True),
+            ]:
+                for pl in plist:
+                    pname = str(pl.get("name") or "").strip()
+                    if not pname or pname == "--":
+                        continue
+                    gv = int(pl.get("goals") or 0)
+                    av = int(pl.get("assists") or 0)
+                    gs_players.append({
+                        "Playersem_ID": f"{pname}-{season_yr}-{g_type}",
+                        "League": s_id, "SubLeague": sub_lg, "Season": season_yr, "Type": g_type, "GameID": final_game_id,
+                        "Team": tcode, "Name": pname, "Pos": "G" if is_g else str(pl.get("pos") or "F"),
+                        "G": gv, "A": av, "PTS": gv + av,
+                        "SO": (1 if int(pl.get("ga") or 0) == 0 and (int(pl.get("saves") or 0) + int(pl.get("ga") or 0)) > 0 else 0) if is_g else "",
+                        "GA": int(pl.get("ga") or 0) if is_g else "",
+                        "SV": int(pl.get("saves") or 0) if is_g else "",
+                        "SH": int(pl.get("shots") or 0) if is_g else int(pl.get("sog") or 0),
+                        "CHK": "" if is_g else int(pl.get("checks") or 0),
+                        "PIM": "" if is_g else int(pl.get("pim") or 0),
+                        "PP": "" if is_g else int(pl.get("ppp") or 0),
+                        "SH_PTS": "" if is_g else int(pl.get("shp") or 0),
+                        "W": (1 if pl.get("w") else 0) if is_g else "",
+                        "L": (1 if pl.get("l") else 0) if is_g else "",
+                        "T": (1 if pl.get("t") else 0) if is_g else "",
+                        "OTL": (1 if pl.get("otl") else 0) if is_g else "",
+                        "TOI": str(pl.get("toi") or "0:00"),
+                    })
+            gs_req = urllib.request.Request(
+                gs_webhook,
+                data=json.dumps({"action": "append_game", "rawData": gs_raw_data, "rawScoring": gs_scoring, "rawPenalty": gs_penalties, "rawPlayer": gs_players}).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            urllib.request.urlopen(gs_req, timeout=15).read()
+        except Exception as gs_err:
+            print(f"Non-fatal warning pushing game to Google Sheets: {gs_err}")
+
     embed_dict = build_discord_boxscore_embed(
         game=game,
         season_id=s_id,

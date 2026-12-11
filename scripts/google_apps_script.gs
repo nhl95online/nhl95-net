@@ -1,0 +1,130 @@
+/**
+ * NHL95.net <-> Google Sheets Two-Way Sync (Apps Script Web App)
+ * Paste into your Google Sheet: Extensions -> Apps Script -> Deploy -> New deployment -> Web app
+ * (Execute as: Me, Who has access: Anyone)
+ * Then set GOOGLE_SHEETS_WEBHOOK_URL to the deployed Web App URL in .env.local / Vercel / GitHub Secrets.
+ */
+
+function doPost(e) {
+  try {
+    var payload = JSON.parse(e.postData.contents);
+    if (payload.action !== 'append_game') {
+      return ContentService.createTextOutput(JSON.stringify({ ok: false, error: 'Unknown action' }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var gameId = payload.rawData && payload.rawData.GameID;
+
+    if (payload.rawData) {
+      appendRawDataRow(ss.getSheetByName('RawData'), payload.rawData);
+    }
+    if (Array.isArray(payload.rawScoring) && payload.rawScoring.length > 0) {
+      appendRawScoringRows(ss.getSheetByName('RawScoring'), payload.rawScoring, gameId);
+    }
+    if (Array.isArray(payload.rawPenalty) && payload.rawPenalty.length > 0) {
+      appendRawPenaltyRows(ss.getSheetByName('RawPenalty'), payload.rawPenalty, gameId);
+    }
+    if (Array.isArray(payload.rawPlayer) && payload.rawPlayer.length > 0) {
+      appendRawPlayerRows(ss.getSheetByName('RawPlayer'), payload.rawPlayer, gameId);
+    }
+
+    return ContentService.createTextOutput(JSON.stringify({ ok: true, gameId: gameId }))
+      .setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService.createTextOutput(JSON.stringify({ ok: false, error: String(err) }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}
+
+function doGet(e) {
+  var action = (e && e.parameter && e.parameter.action) || '';
+  if (action === 'get_coaches') {
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var sheet = ss.getSheetByName('Coaches') || ss.getSheetByName('Active');
+    if (!sheet) {
+      return ContentService.createTextOutput(JSON.stringify({ coaches: [] }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+    var values = sheet.getDataRange().getValues();
+    if (values.length < 2) {
+      return ContentService.createTextOutput(JSON.stringify({ coaches: [] }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+    var headers = values[0].map(function (h) { return String(h || '').trim().toLowerCase(); });
+    var teamIdx = headers.findIndex(function (h) { return h === 'team' || h === 'abbr' || h === 'abbreviation' || h === 'team_abbr'; });
+    var coachIdx = headers.findIndex(function (h) { return h === 'coach' || h === 'coach_name' || h === 'gm' || h === 'owner'; });
+    var discordIdx = headers.findIndex(function (h) { return h.indexOf('discord') !== -1; });
+
+    var coaches = [];
+    if (teamIdx !== -1 && coachIdx !== -1) {
+      for (var r = 1; r < values.length; r++) {
+        var abbr = String(values[r][teamIdx] || '').trim().toUpperCase();
+        var cname = String(values[r][coachIdx] || '').trim();
+        if (abbr && cname && abbr.length <= 4) {
+          coaches.push({
+            teamAbbr: abbr,
+            coachName: cname,
+            discordHandle: discordIdx !== -1 ? String(values[r][discordIdx] || '').trim() : ''
+          });
+        }
+      }
+    }
+    return ContentService.createTextOutput(JSON.stringify({ coaches: coaches }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+  return ContentService.createTextOutput(JSON.stringify({ ok: true }))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function appendRawDataRow(sheet, d) {
+  if (!sheet) return;
+  var row = [
+    d.GameID, d.League_ID, d.SubLeague, d.Season, d.Type, d.Matchup, d.Home, d.Away,
+    d.H_Sh, d.H_Pen, d.H_Pim, d.H_Atk, d.H_G, d.H_Fow, d.H_Chk, d.H_PsA, d.H_PCm,
+    d.H_PPm, d.H_PPg, d.H_PPa, d.H_PPs, d.H_SHg, d.H_BkA, d.H_BkAg, d.H_1xA, d.H_1xG,
+    d.H_PnS, d.H_PnG, d.H_1S, d.H_2S, d.H_3S, d.H_OS, d.H_1G, d.H_2G, d.H_3G, d.H_OG,
+    d.A_Sh, d.A_Pen, d.A_Pim, d.A_Atk, d.A_G, d.A_Fow, d.A_Chk, d.A_PsA, d.A_PCm,
+    d.A_PPm, d.A_PPg, d.A_PPa, d.A_PPs, d.A_SHg, d.A_BkA, d.A_BkAg, d.A_1xA, d.A_1xG,
+    d.A_PnS, d.A_PnG, d.A_1S, d.A_2S, d.A_3S, d.A_OS, d.A_1G, d.A_2G, d.A_3G, d.A_OG,
+    d.TFO, d.OT, d.Time
+  ];
+  sheet.appendRow(row);
+}
+
+function appendRawScoringRows(sheet, rows) {
+  if (!sheet || !rows.length) return;
+  var startRow = sheet.getLastRow() + 1;
+  var values = rows.map(function (r, idx) {
+    return [
+      startRow + idx - 1, r.League, r.SubLeague, r.Year, r.Type, r.GameID, r.GoalNum,
+      r.Period, r.TIME, r.TEAM, r.GOALscorer, r.ASSIST1, r.ASSIST2, r.TYPE
+    ];
+  });
+  sheet.getRange(startRow, 1, values.length, values[0].length).setValues(values);
+}
+
+function appendRawPenaltyRows(sheet, rows) {
+  if (!sheet || !rows.length) return;
+  var startRow = sheet.getLastRow() + 1;
+  var values = rows.map(function (r, idx) {
+    return [
+      startRow + idx - 1, r.League, r.SubLeague, r.Season, r.Type, r.GameID, r.PenNum,
+      r.PERIOD, r.TIME, r.TEAM, r.Penalty, r.PenType
+    ];
+  });
+  sheet.getRange(startRow, 1, values.length, values[0].length).setValues(values);
+}
+
+function appendRawPlayerRows(sheet, rows) {
+  if (!sheet || !rows.length) return;
+  var startRow = sheet.getLastRow() + 1;
+  var values = rows.map(function (r) {
+    return [
+      r.Playersem_ID, r.League, r.SubLeague, r.Season, r.Type, r.GameID, r.Team, r.Name,
+      r.Pos, r.G, r.A, r.PTS, r.SO, r.GA, r.SV, r.SH, r.CHK, r.PIM, r.PP, r.SH_PTS,
+      r.W, r.L, r.T, r.OTL, r.TOI
+    ];
+  });
+  sheet.getRange(startRow, 1, values.length, values[0].length).setValues(values);
+}

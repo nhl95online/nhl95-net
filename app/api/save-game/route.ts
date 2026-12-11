@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { supabase as defaultSupabase } from '@/lib/supabase';
+import { pushGameToGoogleSheets } from '@/lib/googleSheetsSync';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://prdfunbzqsvqlyiwmuqp.supabase.co';
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY || '';
@@ -1086,6 +1087,20 @@ export async function POST(req: NextRequest) {
     } catch (partnerErr: any) {
       console.warn("Non-fatal error forwarding to partner webhook:", partnerErr);
       partnerSyncResult = { synced: false, error: partnerErr.message || String(partnerErr) };
+    }
+
+    // 15. Push raw game, scoring, penalty, and player stats to Google Sheets (non-blocking if GOOGLE_SHEETS_WEBHOOK_URL is set)
+    try {
+      await pushGameToGoogleSheets({
+        game,
+        seasonId: sId,
+        gameId: finalGameId,
+        homeTeamCode,
+        awayTeamCode,
+        isPlayoffMode
+      });
+    } catch (gsErr) {
+      console.warn("Non-fatal error pushing game to Google Sheets:", gsErr);
     }
 
     const tableErrors: Record<string, string> = {};
