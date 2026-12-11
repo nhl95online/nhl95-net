@@ -545,12 +545,14 @@ const SeriesModal = ({
     goalies: any[];
     scoring: any[];
     penalties: any[];
+    seasonRosters?: any[];
     loading: boolean;
   }>({
     skaters: [],
     goalies: [],
     scoring: [],
     penalties: [],
+    seasonRosters: [],
     loading: false
   });
 
@@ -574,10 +576,11 @@ const SeriesModal = ({
         const hId = Number(selectedGame!.home_team_id);
         const aId = Number(selectedGame!.away_team_id);
 
-        const [pStatsPlayoff, scoringPlayoff, penaltiesPlayoff] = await Promise.all([
+        const [pStatsPlayoff, scoringPlayoff, penaltiesPlayoff, teamRostersRes] = await Promise.all([
           supabase.from('league_playoff_player_stats_master').select('*').eq('game_id', gId),
           supabase.from('league_playoff_scoring').select('*').eq('game_id', gId).order('period', { ascending: true }),
-          supabase.from('league_playoff_penalties').select('*').eq('game_id', gId).order('period', { ascending: true })
+          supabase.from('league_playoff_penalties').select('*').eq('game_id', gId).order('period', { ascending: true }),
+          supabase.from('league_rosters').select('player_id, player_name, team_id, pos').in('team_id', [hId, aId])
         ]);
 
         let rawPlayers = pStatsPlayoff.data || [];
@@ -719,6 +722,7 @@ const SeriesModal = ({
             goalies: goaliesList,
             scoring: scoringList,
             penalties: penaltiesList,
+            seasonRosters: teamRostersRes.data || [],
             loading: false
           });
         }
@@ -835,8 +839,21 @@ const SeriesModal = ({
     const teamRoster = (teamId: number, tCode: string) => {
       const dbGoalies = gameBoxscore.goalies.filter((g: any) => Number(g.team_id) === teamId);
       const dbSkaters = gameBoxscore.skaters.filter((s: any) => Number(s.team_id) === teamId);
-      const expectedGoalies = (W_LEAGUE_GOALIES[tCode] || O_LEAGUE_GOALIES[tCode] || []).filter(n => n && n !== '--');
-      const expectedSkaters = (W_LEAGUE_SKATERS[tCode] || O_LEAGUE_SKATERS[tCode] || []).filter(n => n && n !== '--');
+      const activeRoster = (gameBoxscore.seasonRosters || []).filter(
+        (r: any) => Number(r.team_id) === teamId && r.player_name && r.player_name !== '--'
+      );
+      const hasActiveRoster = activeRoster.length > 0;
+      const isLegacySeason = Number((selectedGame as any)?.league_id ?? match?.league_id ?? 0) <= 40;
+      const expectedGoalies = hasActiveRoster
+        ? activeRoster.filter((r: any) => String(r.pos || '').toUpperCase() === 'G').map((r: any) => String(r.player_name))
+        : isLegacySeason
+          ? (W_LEAGUE_GOALIES[tCode] || O_LEAGUE_GOALIES[tCode] || []).filter(n => n && n !== '--')
+          : [];
+      const expectedSkaters = hasActiveRoster
+        ? activeRoster.filter((r: any) => String(r.pos || '').toUpperCase() !== 'G').map((r: any) => String(r.player_name))
+        : isLegacySeason
+          ? (W_LEAGUE_SKATERS[tCode] || O_LEAGUE_SKATERS[tCode] || []).filter(n => n && n !== '--')
+          : [];
 
       const mergedGoalies = [...dbGoalies];
       expectedGoalies.forEach((gName) => {

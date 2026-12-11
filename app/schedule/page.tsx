@@ -223,12 +223,14 @@ export default function SchedulePage() {
     goalies: any[];
     scoring: any[];
     penalties: any[];
+    seasonRosters?: any[];
     loading: boolean;
   }>({
     skaters: [],
     goalies: [],
     scoring: [],
     penalties: [],
+    seasonRosters: [],
     loading: false
   });
 
@@ -684,6 +686,7 @@ export default function SchedulePage() {
         goalies: goaliesList,
         scoring: scoringList,
         penalties: penaltiesList,
+        seasonRosters: seasonRostersRes.data || [],
         loading: false
       });
     } catch (err) {
@@ -833,8 +836,21 @@ export default function SchedulePage() {
     const teamRoster = (teamId: number, tCode: string) => {
       const dbGoalies = gameBoxscore.goalies.filter((g: any) => Number(g.team_id) === teamId);
       const dbSkaters = gameBoxscore.skaters.filter((s: any) => Number(s.team_id) === teamId);
-      const expectedGoalies = (W_LEAGUE_GOALIES[tCode] || O_LEAGUE_GOALIES[tCode] || []).filter(n => n && n !== '--');
-      const expectedSkaters = (W_LEAGUE_SKATERS[tCode] || O_LEAGUE_SKATERS[tCode] || []).filter(n => n && n !== '--');
+      const activeRoster = (gameBoxscore.seasonRosters || []).filter(
+        (r: any) => Number(r.team_id) === teamId && r.player_name && r.player_name !== '--'
+      );
+      const hasActiveRoster = activeRoster.length > 0;
+      const isLegacySeason = Number(selectedSeason) <= 40;
+      const expectedGoalies = hasActiveRoster
+        ? activeRoster.filter((r: any) => String(r.pos || '').toUpperCase() === 'G').map((r: any) => String(r.player_name))
+        : isLegacySeason
+          ? (W_LEAGUE_GOALIES[tCode] || O_LEAGUE_GOALIES[tCode] || []).filter(n => n && n !== '--')
+          : [];
+      const expectedSkaters = hasActiveRoster
+        ? activeRoster.filter((r: any) => String(r.pos || '').toUpperCase() !== 'G').map((r: any) => String(r.player_name))
+        : isLegacySeason
+          ? (W_LEAGUE_SKATERS[tCode] || O_LEAGUE_SKATERS[tCode] || []).filter(n => n && n !== '--')
+          : [];
 
       const mergedGoalies = [...dbGoalies];
       expectedGoalies.forEach((gName) => {
