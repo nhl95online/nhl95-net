@@ -202,6 +202,7 @@ const TeamStatCard: React.FC<TeamLeaderCardProps> = ({
     : defaultTop;
 
   const top = activeTop || defaultTop;
+  const topRank = top ? Math.max(1, sorted.findIndex(t => Number(t.team_id) === Number(top.team_id)) + 1) : 1;
 
   const getValue = (t: any) => {
     if (!t) return '-';
@@ -286,7 +287,7 @@ const TeamStatCard: React.FC<TeamLeaderCardProps> = ({
         <div className="flex gap-6 sm:gap-8">
           <div className="text-center w-1/3 border-r border-gray-100 pr-3 sm:pr-4 flex flex-col items-center justify-center">
             {top.logo_url ? (
-              <img src={top.logo_url} className="h-16 w-16 mx-auto mb-2 object-contain" alt={top.team_name} />
+              <img key={top.team_id || top.logo_url} src={top.logo_url} className="h-16 w-16 mx-auto mb-2 object-contain" alt={top.team_name} />
             ) : (
               <div className="h-16 w-16 bg-neutral-100 border border-black/20 flex items-center justify-center font-black text-lg mx-auto mb-2">
                 {top.abbreviation || 'TM'}
@@ -295,7 +296,7 @@ const TeamStatCard: React.FC<TeamLeaderCardProps> = ({
             <p className="font-bold text-xs truncate max-w-full">{top.team_name}</p>
             <p className="text-[10px] text-gray-500 mb-1">{top.coach_name ? `Coach: ${top.coach_name}` : (top.abbreviation || '')}</p>
             <p className="text-3xl font-black text-black">{getValue(top)}</p>
-            <span className="text-[9px] uppercase font-bold text-gray-400 mt-0.5">#{1} in {activeSubTab}</span>
+            <span className="text-[9px] uppercase font-bold text-gray-400 mt-0.5">#{topRank} in {activeSubTab}</span>
           </div>
           <div className="w-2/3 flex flex-col justify-between">
             {sorted.slice(0, 10).map((t, i) => {
@@ -492,8 +493,8 @@ export default function TeamStatsPage() {
       const teamMap: Record<number, any> = {};
 
       activeTeamIds.forEach((tId: number) => {
-        const tInfo = allTeamsData.find((t: any) => Number(t.team_id) === tId) ||
-                      effectiveTeams.find((t: any) => Number(t.team_id) === tId);
+        const tInfo = effectiveTeams.find((t: any) => Number(t.team_id) === tId) ||
+                      allTeamsData.find((t: any) => Number(t.team_id) === tId);
         const cName = (tInfo?.coach_id && coachMap.get(Number(tInfo.coach_id))) || tInfo?.coach_name || 'TBA';
 
         teamMap[tId] = {
