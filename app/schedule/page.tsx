@@ -550,10 +550,21 @@ export default function SchedulePage() {
       const awayCode = resolveTeamCode(game.awayTeam);
       const homeCode = resolveTeamCode(game.homeTeam);
 
-      const awaySkatersDict = W_LEAGUE_SKATERS[awayCode] || O_LEAGUE_SKATERS[awayCode] || [];
-      const homeSkatersDict = W_LEAGUE_SKATERS[homeCode] || O_LEAGUE_SKATERS[homeCode] || [];
-      const awayGoaliesDict = W_LEAGUE_GOALIES[awayCode] || O_LEAGUE_GOALIES[awayCode] || [];
-      const homeGoaliesDict = W_LEAGUE_GOALIES[homeCode] || O_LEAGUE_GOALIES[homeCode] || [];
+      const dbAwayRoster = (seasonRostersRes.data || []).filter((r: any) => Number(r.team_id) === aId && r.player_name && r.player_name !== '--');
+      const dbHomeRoster = (seasonRostersRes.data || []).filter((r: any) => Number(r.team_id) === hId && r.player_name && r.player_name !== '--');
+      const isLegacySeason = Number(sId) <= 40;
+      const awaySkatersDict = dbAwayRoster.length > 0
+        ? dbAwayRoster.filter((r: any) => String(r.pos || '').toUpperCase() !== 'G').map((r: any) => String(r.player_name))
+        : isLegacySeason ? (W_LEAGUE_SKATERS[awayCode] || O_LEAGUE_SKATERS[awayCode] || []) : [];
+      const homeSkatersDict = dbHomeRoster.length > 0
+        ? dbHomeRoster.filter((r: any) => String(r.pos || '').toUpperCase() !== 'G').map((r: any) => String(r.player_name))
+        : isLegacySeason ? (W_LEAGUE_SKATERS[homeCode] || O_LEAGUE_SKATERS[homeCode] || []) : [];
+      const awayGoaliesDict = dbAwayRoster.length > 0
+        ? dbAwayRoster.filter((r: any) => String(r.pos || '').toUpperCase() === 'G').map((r: any) => String(r.player_name))
+        : isLegacySeason ? (W_LEAGUE_GOALIES[awayCode] || O_LEAGUE_GOALIES[awayCode] || []) : [];
+      const homeGoaliesDict = dbHomeRoster.length > 0
+        ? dbHomeRoster.filter((r: any) => String(r.pos || '').toUpperCase() === 'G').map((r: any) => String(r.player_name))
+        : isLegacySeason ? (W_LEAGUE_GOALIES[homeCode] || O_LEAGUE_GOALIES[homeCode] || []) : [];
 
       // Assemble Skaters and Goalies
       const skatersList: any[] = [];

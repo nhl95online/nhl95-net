@@ -16,7 +16,7 @@ const SEASON_TYPES: Record<number, string> = {
   1: 'W', 2: 'W', 3: 'W', 4: 'W', 5: 'Q', 6: 'W', 7: 'Q', 8: 'Q', 9: 'W', 10: 'Q',
   11: 'W', 12: 'Q', 13: 'Q', 14: 'W', 15: 'Q', 16: 'G', 17: 'Q', 18: 'W', 19: 'Q', 20: 'V',
   21: 'Q', 22: 'W', 23: 'Q', 24: 'W', 25: 'Q', 26: 'Q', 27: 'Q', 28: 'W', 29: 'Q', 30: 'Q',
-  31: 'W', 32: 'Q', 33: 'W', 34: 'Q', 35: 'W', 36: 'Q', 37: 'W', 38: 'W', 39: 'O', 40: 'W'
+  31: 'W', 32: 'Q', 33: 'W', 34: 'Q', 35: 'W', 36: 'Q', 37: 'W', 38: 'W', 39: 'O', 40: 'W', 41: 'W', 42: 'W', 54: 'O'
 };
 
 const TEAM_CITY_ALIASES: Record<string, string> = {
@@ -823,10 +823,21 @@ function TeamPageContent({ teamId }: { teamId: string }) {
       const awayCode = resolveTeamCode(awayTeamObj);
       const homeCode = resolveTeamCode(homeTeamObj);
 
-      const awaySkatersDict = W_LEAGUE_SKATERS[awayCode] || O_LEAGUE_SKATERS[awayCode] || [];
-      const homeSkatersDict = W_LEAGUE_SKATERS[homeCode] || O_LEAGUE_SKATERS[homeCode] || [];
-      const awayGoaliesDict = W_LEAGUE_GOALIES[awayCode] || O_LEAGUE_GOALIES[awayCode] || [];
-      const homeGoaliesDict = W_LEAGUE_GOALIES[homeCode] || O_LEAGUE_GOALIES[homeCode] || [];
+      const dbAwayRoster = (seasonRostersRes.data || []).filter((r: any) => Number(r.team_id) === aId && r.player_name && r.player_name !== '--');
+      const dbHomeRoster = (seasonRostersRes.data || []).filter((r: any) => Number(r.team_id) === hId && r.player_name && r.player_name !== '--');
+      const isLegacySeason = Number(sId) <= 40;
+      const awaySkatersDict = dbAwayRoster.length > 0
+        ? dbAwayRoster.filter((r: any) => String(r.pos || '').toUpperCase() !== 'G').map((r: any) => String(r.player_name))
+        : isLegacySeason ? (W_LEAGUE_SKATERS[awayCode] || O_LEAGUE_SKATERS[awayCode] || []) : [];
+      const homeSkatersDict = dbHomeRoster.length > 0
+        ? dbHomeRoster.filter((r: any) => String(r.pos || '').toUpperCase() !== 'G').map((r: any) => String(r.player_name))
+        : isLegacySeason ? (W_LEAGUE_SKATERS[homeCode] || O_LEAGUE_SKATERS[homeCode] || []) : [];
+      const awayGoaliesDict = dbAwayRoster.length > 0
+        ? dbAwayRoster.filter((r: any) => String(r.pos || '').toUpperCase() === 'G').map((r: any) => String(r.player_name))
+        : isLegacySeason ? (W_LEAGUE_GOALIES[awayCode] || O_LEAGUE_GOALIES[awayCode] || []) : [];
+      const homeGoaliesDict = dbHomeRoster.length > 0
+        ? dbHomeRoster.filter((r: any) => String(r.pos || '').toUpperCase() === 'G').map((r: any) => String(r.player_name))
+        : isLegacySeason ? (W_LEAGUE_GOALIES[homeCode] || O_LEAGUE_GOALIES[homeCode] || []) : [];
 
       const skatersList: any[] = [];
       const goaliesList: any[] = [];
