@@ -1,33 +1,31 @@
 /**
  * NHL95.net <-> Google Sheets Two-Way Sync (Apps Script Web App)
- * Paste into your Google Sheet: Extensions -> Apps Script -> Deploy -> New deployment -> Web app
- * (Execute as: Me, Who has access: Anyone)
- * Then set GOOGLE_SHEETS_WEBHOOK_URL to the deployed Web App URL in .env.local / Vercel / GitHub Secrets.
+ * Paste into your Google Sheet: Extensions -> Apps Script -> Deploy -> Manage deployments -> Edit (New version) -> Deploy
  */
 
 function doPost(e) {
   try {
     var payload = JSON.parse(e.postData.contents);
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+
+    if (payload.action === 'sync_all_games' && Array.isArray(payload.games)) {
+      var count = 0;
+      for (var i = 0; i < payload.games.length; i++) {
+        var g = payload.games[i];
+        writeSingleGame(ss, g);
+        count++;
+      }
+      return ContentService.createTextOutput(JSON.stringify({ ok: true, gamesSynced: count }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+
     if (payload.action !== 'append_game') {
       return ContentService.createTextOutput(JSON.stringify({ ok: false, error: 'Unknown action' }))
         .setMimeType(ContentService.MimeType.JSON);
     }
 
-    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    writeSingleGame(ss, payload);
     var gameId = payload.rawData && payload.rawData.GameID;
-
-    if (payload.rawData) {
-      appendRawDataRow(ss.getSheetByName('RawData'), payload.rawData);
-    }
-    if (Array.isArray(payload.rawScoring) && payload.rawScoring.length > 0) {
-      appendRawScoringRows(ss.getSheetByName('RawScoring'), payload.rawScoring, gameId);
-    }
-    if (Array.isArray(payload.rawPenalty) && payload.rawPenalty.length > 0) {
-      appendRawPenaltyRows(ss.getSheetByName('RawPenalty'), payload.rawPenalty, gameId);
-    }
-    if (Array.isArray(payload.rawPlayer) && payload.rawPlayer.length > 0) {
-      appendRawPlayerRows(ss.getSheetByName('RawPlayer'), payload.rawPlayer, gameId);
-    }
 
     return ContentService.createTextOutput(JSON.stringify({ ok: true, gameId: gameId }))
       .setMimeType(ContentService.MimeType.JSON);
@@ -35,6 +33,46 @@ function doPost(e) {
     return ContentService.createTextOutput(JSON.stringify({ ok: false, error: String(err) }))
       .setMimeType(ContentService.MimeType.JSON);
   }
+}
+
+function writeSingleGame(ss, payload) {
+  if (payload.rawData) {
+    appendRawDataRow(ss.getSheetByName('RawData'), payload.rawData);
+  }
+  if (Array.isArray(payload.rawScoring) && payload.rawScoring.length > 0) {
+    appendRawScoringRows(ss.getSheetByName('RawScoring'), payload.rawScoring);
+  }
+  if (Array.isArray(payload.rawPenalty) && payload.rawPenalty.length > 0) {
+    appendRawPenaltyRows(ss.getSheetByName('RawPenalty'), payload.rawPenalty);
+  }
+  if (Array.isArray(payload.rawPlayer) && payload.rawPlayer.length > 0) {
+    appendRawPlayerRows(ss.getSheetByName('RawPlayer'), payload.rawPlayer);
+  }
+}
+
+function findFirstEmptyRow(sheet, checkCol, startRow) {
+  var lastRow = Math.max(sheet.getLastRow(), startRow);
+  if (lastRow < startRow) return startRow;
+  var vals = sheet.getRange(startRow, checkCol, lastRow - startRow + 1, 1).getValues();
+  for (var i = 0; i < vals.length; i++) {
+    var v = String(vals[i][0] || '').trim();
+    if (!v || v === '#N/A' || v === '/') {
+      return startRow + i;
+    }
+  }
+  return lastRow + 1;
+}
+
+function hasGameIdInCol(sheet, col, startRow, gameId) {
+  if (!gameId) return false;
+  var lastRow = sheet.getLastRow();
+  if (lastRow < startRow) return false;
+  var vals = sheet.getRange(startRow, col, lastRow - startRow + 1, 1).getValues();
+  var target = String(gameId);
+  for (var i = 0; i < vals.length; i++) {
+    if (String(vals[i][0] || '').trim() === target) return true;
+  }
+  return false;
 }
 
 function doGet(e) {
@@ -79,6 +117,9 @@ function doGet(e) {
 
 function appendRawDataRow(sheet, d) {
   if (!sheet) return;
+  if (hasGameIdInCol(sheet, 1, 2, d.GameID)) return;
+  // Column 8 (H = Home) is empty on template rows
+  var targetRow = findFirstEmptyRow(sheet, 8, 2);
   var row = [
     d.GameID, d.League_ID, d.SubLeague, d.Season, d.Type, d.Matchup, d.Home, d.Away,
     d.H_Sh, d.H_Pen, d.H_Pim, d.H_Atk, d.H_G, d.H_Fow, d.H_Chk, d.H_PsA, d.H_PCm,
@@ -89,12 +130,14 @@ function appendRawDataRow(sheet, d) {
     d.A_PnS, d.A_PnG, d.A_1S, d.A_2S, d.A_3S, d.A_OS, d.A_1G, d.A_2G, d.A_3G, d.A_OG,
     d.TFO, d.OT, d.Time
   ];
-  sheet.appendRow(row);
+  sheet.getRange(targetRow, 1, 1, row.length).setValues([row]);
 }
 
 function appendRawScoringRows(sheet, rows) {
   if (!sheet || !rows.length) return;
-  var startRow = sheet.getLastRow() + 1;
+  if (hasGameIdInCol(sheet, 6, 2, rows[0].GameID)) return;
+  // Column 11 (K = GOALscorer) is empty on template rows
+  var startRow = findFirstEmptyRow(sheet, 11, 2);
   var values = rows.map(function (r, idx) {
     return [
       startRow + idx - 1, r.League, r.SubLeague, r.Year, r.Type, r.GameID, r.GoalNum,
@@ -106,7 +149,9 @@ function appendRawScoringRows(sheet, rows) {
 
 function appendRawPenaltyRows(sheet, rows) {
   if (!sheet || !rows.length) return;
-  var startRow = sheet.getLastRow() + 1;
+  if (hasGameIdInCol(sheet, 6, 2, rows[0].GameID)) return;
+  // Column 11 (K = Penalty) is empty on template rows
+  var startRow = findFirstEmptyRow(sheet, 11, 2);
   var values = rows.map(function (r, idx) {
     return [
       startRow + idx - 1, r.League, r.SubLeague, r.Season, r.Type, r.GameID, r.PenNum,
@@ -118,7 +163,9 @@ function appendRawPenaltyRows(sheet, rows) {
 
 function appendRawPlayerRows(sheet, rows) {
   if (!sheet || !rows.length) return;
-  var startRow = sheet.getLastRow() + 1;
+  if (hasGameIdInCol(sheet, 6, 3, rows[0].GameID)) return;
+  // Column 8 (H = Name) is empty on template rows
+  var startRow = findFirstEmptyRow(sheet, 8, 3);
   var values = rows.map(function (r) {
     return [
       r.Playersem_ID, r.League, r.SubLeague, r.Season, r.Type, r.GameID, r.Team, r.Name,
