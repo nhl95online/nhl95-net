@@ -3412,33 +3412,26 @@ function ArenaContent() {
       </div>
 
       {/* ===================================================================== */}
-      {/* 2. KING OF 94 STYLE "GAMES IN PROGRESS" & "PICK AN OPPONENT" LOBBY    */}
+      {/* 2. GAMES IN PROGRESS PANEL (Only shown when live matches exist)       */}
       {/* ===================================================================== */}
-      <div className="mb-6 space-y-5">
-        {/* GAMES IN PROGRESS PANEL (Just like King of 94 screenshot) */}
-        <div className="bg-white border-2 border-black rounded-xs shadow-[3px_3px_0px_rgba(0,0,0,1)] overflow-hidden">
-          <div className="px-4 py-2 bg-[#f8fafc] border-b border-slate-200 flex items-center justify-between flex-wrap gap-2">
-            <div className="flex items-center gap-2">
-              <h2 className="text-xs sm:text-sm font-black text-slate-900 font-sans">
-                Games in progress
-              </h2>
-              <span className="bg-blue-100 text-blue-800 font-mono text-xs font-black px-2 py-0.5 rounded-full">
-                {gamesInProgress.length}
-              </span>
-              {gamesInProgress.length === 0 ? (
-                <span className="text-[11px] text-slate-500 hidden sm:inline ml-2">
-                  No live matches right now — pick a game from the library or click Host 1v1 / 2v2 above.
+      {gamesInProgress.length > 0 && (
+        <div className="mb-4">
+          <div className="bg-white border border-black/20 rounded-xs shadow-xs overflow-hidden">
+            <div className="px-4 py-2 bg-[#f8fafc] border-b border-slate-200 flex items-center justify-between flex-wrap gap-2">
+              <div className="flex items-center gap-2">
+                <h2 className="text-xs sm:text-sm font-black text-slate-900 font-sans">
+                  Games in progress
+                </h2>
+                <span className="bg-blue-100 text-blue-800 font-mono text-xs font-black px-2 py-0.5 rounded-full">
+                  {gamesInProgress.length}
                 </span>
-              ) : (
                 <span className="text-[11px] text-slate-500 hidden sm:inline ml-2">
                   Live scores update about every 15–20 seconds.
                 </span>
-              )}
+              </div>
             </div>
-          </div>
 
-          {gamesInProgress.length > 0 && (
-          <div className="divide-y divide-slate-200">
+            <div className="divide-y divide-slate-200">
             {gamesInProgress.map(g => {
                 const isWaitingForP2 = g.role === 'host' && (!g.opponentName || g.opponentName.includes('Waiting'));
                 return (
@@ -3522,55 +3515,10 @@ function ArenaContent() {
                 );
               })
             }
+            </div>
           </div>
-          )}
         </div>
-      </div>
-
-      {/* COMPACT GLOWING 3 EASY STEPS BAR */}
-      <div className="mb-4 bg-neutral-950 border-2 border-amber-400 px-3 py-1.5 shadow-[0_0_14px_rgba(245,158,11,0.45)] flex items-center justify-between flex-wrap gap-2 text-[11px] font-mono text-white">
-        <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-1 bg-amber-400 text-black font-black uppercase px-2 py-0.5 text-[10px] rounded-xs animate-pulse">
-            ⚡ 3 EASY STEPS
-          </span>
-        </div>
-        <div className="flex items-center gap-2 flex-wrap">
-          <button
-            type="button"
-            onClick={() => setActiveArenaTab('lobby')}
-            className="px-2 py-0.5 bg-neutral-900 hover:bg-blue-700 border border-neutral-700 hover:border-blue-400 rounded-xs cursor-pointer transition flex items-center gap-1"
-          >
-            <span className="text-amber-400 font-black">1A.</span> Find Player
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              handleLeaveNetplayRoom();
-              setHasLaunchedGame(true);
-              setActiveArenaTab('ice');
-            }}
-            className="px-2 py-0.5 bg-neutral-900 hover:bg-emerald-700 border border-neutral-700 hover:border-emerald-400 rounded-xs cursor-pointer transition flex items-center gap-1"
-          >
-            <span className="text-amber-400 font-black">1B.</span> Play Solo
-          </button>
-          <span className="text-neutral-600">•</span>
-          <button
-            type="button"
-            onClick={() => setActiveArenaTab('controller')}
-            className="px-2 py-0.5 bg-neutral-900 hover:bg-cyan-700 border border-neutral-700 hover:border-cyan-400 rounded-xs cursor-pointer transition flex items-center gap-1"
-          >
-            <span className="text-amber-400 font-black">2.</span> Test Controller
-          </button>
-          <span className="text-neutral-600">•</span>
-          <button
-            type="button"
-            onClick={handleCaptureLiveBoxscore}
-            className="px-2 py-0.5 bg-neutral-900 hover:bg-amber-600 hover:text-black border border-neutral-700 hover:border-amber-300 rounded-xs cursor-pointer transition flex items-center gap-1"
-          >
-            <span className="text-amber-400 font-black">3.</span> Capture Boxscore
-          </button>
-        </div>
-      </div>
+      )}
 
       {/* ===================================================================== */}
       {/* 3. MAIN 3-COLUMN ARENA LAYOUT (LEFT LIBRARY • CENTER SCREEN • RIGHT)  */}
@@ -3578,7 +3526,7 @@ function ArenaContent() {
       <div className="grid grid-cols-12 gap-4 sm:gap-5 lg:gap-6 items-start">
         {/* LEFT NARROW COLUMN (3 cols on lg) — GAME LIBRARY WITH CONSOLE LOGOS & BOXART */}
         <aside className="col-span-12 lg:col-span-3 space-y-4 order-2 lg:order-1">
-          <div className="bg-white border-2 border-black shadow-[4px_4px_0px_rgba(0,0,0,1)] overflow-hidden">
+          <div className="bg-white border border-black/20 shadow-xs overflow-hidden">
             <div className="bg-black text-white px-3 py-2 flex items-center justify-between">
               <span className="font-mono text-xs font-black uppercase tracking-wider text-amber-400">
                 🎮 Game Library
@@ -3644,6 +3592,7 @@ function ArenaContent() {
                 ] as const
               ).map(btn => {
                 const count = consoleFolderCounts.get(btn.id) || 0;
+                if (btn.id !== 'ALL' && count === 0) return null;
                 const isActive = selectedConsoleFolder === btn.id;
                 return (
                   <button
