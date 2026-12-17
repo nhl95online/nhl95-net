@@ -1193,6 +1193,9 @@ export default function PowerRankingsPage() {
                       </div>
 
                       <div className="flex items-center gap-2 flex-wrap">
+                        <span className="bg-zinc-800 border border-zinc-600 text-white text-[10px] font-black uppercase px-2 py-0.5">
+                          SEED #{team.standingsSeed}
+                        </span>
                         {team.isPlayoffTeam && (
                           <span className="inline-flex items-center gap-1 bg-emerald-950 text-emerald-300 border border-emerald-500/60 text-[10px] font-black uppercase px-2 py-0.5">
                             <ShieldCheck className="w-3 h-3 text-emerald-400" />
@@ -1212,114 +1215,56 @@ export default function PowerRankingsPage() {
                       </div>
                     </div>
 
-                    {/* Card Content Body */}
-                    <div className="p-3 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
-                      {/* Left: Club Logo, Banner, Coach & Quick Vitals */}
-                      <div className="lg:col-span-4 flex flex-col justify-between bg-[#f4f1ea] border border-black p-3">
-                        <div className="flex items-center justify-between gap-2 mb-2.5">
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            {team.logo_url ? (
-                              <img
-                                src={team.logo_url}
-                                alt={team.name}
-                                className="w-11 h-11 object-contain shrink-0 bg-white border border-black/20 p-1"
-                                onError={(e) => {
-                                  e.currentTarget.style.display = 'none';
-                                }}
-                              />
-                            ) : (
-                              <div className="w-11 h-11 shrink-0 bg-black text-white flex items-center justify-center font-sans font-black text-xs border border-black">
-                                {team.abbr}
-                              </div>
-                            )}
-
-                            <div className="min-w-0">
-                              {team.banner_url ? (
-                                <img
-                                  src={team.banner_url}
-                                  alt={team.name}
-                                  className="h-7 sm:h-8 object-contain max-w-[145px]"
-                                  onError={(e) => {
-                                    const target = e.currentTarget;
-                                    const nextIdx = Number(target.dataset.fbIdx || '0');
-                                    if (team.fallback_urls && nextIdx < team.fallback_urls.length) {
-                                      target.dataset.fbIdx = String(nextIdx + 1);
-                                      target.src = team.fallback_urls[nextIdx];
-                                    } else {
-                                      target.style.display = 'none';
-                                    }
-                                  }}
-                                />
-                              ) : (
-                                <div className="font-black text-sm uppercase truncate">{team.name}</div>
-                              )}
-                              <div className="text-[11px] font-sans font-black uppercase text-neutral-700 truncate mt-0.5">
-                                Coach: <span className="text-black">{team.coach_name}</span>
-                              </div>
-                            </div>
-                          </div>
-
-                          <span className="text-[10px] font-sans font-black uppercase bg-black text-white px-2 py-0.5 shrink-0">
-                            SEED #{team.standingsSeed}
-                          </span>
-                        </div>
-
-                        <div className="grid grid-cols-4 gap-1.5 text-center font-sans border-t border-black/20 pt-2">
-                          <div className="bg-white border border-black/20 p-1">
-                            <div className="text-[9px] font-bold uppercase text-neutral-500">REC</div>
-                            <div className="text-xs font-black">
-                              {team.wins}-{team.losses}-{team.ties}
-                            </div>
-                          </div>
-                          <div className="bg-white border border-black/20 p-1">
-                            <div className="text-[9px] font-bold uppercase text-neutral-500">PTS</div>
-                            <div className="text-xs font-black text-amber-900">{team.pts}</div>
-                          </div>
-                          <div className="bg-white border border-black/20 p-1">
-                            <div className="text-[9px] font-bold uppercase text-neutral-500">DIFF</div>
-                            <div
-                              className={`text-xs font-black ${
-                                team.gd > 0
-                                  ? 'text-emerald-700'
-                                  : team.gd < 0
-                                  ? 'text-red-700'
-                                  : 'text-neutral-700'
-                              }`}
-                            >
-                              {team.gd > 0 ? `+${team.gd}` : team.gd}
-                            </div>
-                          </div>
-                          <div className="bg-white border border-black/20 p-1">
-                            <div className="text-[9px] font-bold uppercase text-neutral-500">STRK / L10</div>
-                            <div className="text-[11px] font-black">
-                              {team.streak} <span className="text-neutral-500">({team.l10})</span>
-                            </div>
+                    {/* Compact Stats Body (No Duplicate Team Details or Summary) */}
+                    <div className="px-3 sm:px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 font-sans">
+                      <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5 flex-1 text-center">
+                        <div className="bg-white border border-black/15 px-2 py-1">
+                          <div className="text-[9px] font-bold uppercase text-neutral-500">REC</div>
+                          <div className="text-xs font-black">
+                            {team.wins}-{team.losses}-{team.ties}
                           </div>
                         </div>
-
-                        {/* 60 / 20 / 10 / 10 Formula Breakdown Strip */}
-                        <div className="mt-2 pt-1.5 border-t border-black/15 flex items-center justify-between text-[9px] font-sans font-bold uppercase text-neutral-600">
-                          <span>STND: {team.standingScore60}/60</span>
-                          <span>L10: {team.recentScore20}/20</span>
-                          <span>GD: {team.gdScore10}/10</span>
-                          <span>STRK: {team.streakScore10}/10</span>
+                        <div className="bg-white border border-black/15 px-2 py-1">
+                          <div className="text-[9px] font-bold uppercase text-neutral-500">PTS</div>
+                          <div className="text-xs font-black text-amber-900">{team.pts}</div>
+                        </div>
+                        <div className="bg-white border border-black/15 px-2 py-1">
+                          <div className="text-[9px] font-bold uppercase text-neutral-500">DIFF</div>
+                          <div
+                            className={`text-xs font-black ${
+                              team.gd > 0
+                                ? 'text-emerald-700'
+                                : team.gd < 0
+                                ? 'text-red-700'
+                                : 'text-neutral-700'
+                            }`}
+                          >
+                            {team.gd > 0 ? `+${team.gd}` : team.gd}
+                          </div>
+                        </div>
+                        <div className="bg-white border border-black/15 px-2 py-1">
+                          <div className="text-[9px] font-bold uppercase text-neutral-500">GF / GA</div>
+                          <div className="text-[11px] font-black">
+                            {team.gf}-{team.ga}{' '}
+                            <span className="text-[9px] font-bold text-neutral-500">
+                              ({team.gp > 0 ? (team.gf / team.gp).toFixed(1) : '0.0'}/{team.gp > 0 ? (team.ga / team.gp).toFixed(1) : '0.0'})
+                            </span>
+                          </div>
+                        </div>
+                        <div className="bg-white border border-black/15 px-2 py-1 col-span-2 sm:col-span-1">
+                          <div className="text-[9px] font-bold uppercase text-neutral-500">STRK / L10</div>
+                          <div className="text-[11px] font-black">
+                            {team.streak} <span className="text-neutral-500">({team.l10})</span>
+                          </div>
                         </div>
                       </div>
 
-                      {/* Right: Funny Coach & Team Recap */}
-                      <div className="lg:col-span-8 flex flex-col justify-between space-y-2">
-                        <h2 className="text-sm sm:text-base font-black uppercase tracking-tight text-black leading-snug">
-                          {team.recapHeadline}
-                        </h2>
-                        <p className="text-xs sm:text-sm text-neutral-800 leading-relaxed">
-                          {team.recapBody}
-                        </p>
-                        <div className="pt-1 flex items-center justify-between flex-wrap gap-2 border-t border-black/15 text-[11px] italic text-neutral-700 font-serif">
-                          <span>{team.coachQuote}</span>
-                          <span className="font-sans font-bold not-italic text-[10px] uppercase text-neutral-500">
-                            GF: {team.gf} ({team.gp > 0 ? (team.gf / team.gp).toFixed(2) : '0.00'}/G) • GA: {team.ga} ({team.gp > 0 ? (team.ga / team.gp).toFixed(2) : '0.00'}/G)
-                          </span>
-                        </div>
+                      {/* 60 / 20 / 10 / 10 Formula Breakdown Strip */}
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] font-mono font-bold uppercase text-neutral-600 shrink-0 sm:border-l border-black/15 sm:pl-3">
+                        <span>STND: {team.standingScore60}/60</span>
+                        <span>L10: {team.recentScore20}/20</span>
+                        <span>GD: {team.gdScore10}/10</span>
+                        <span>STRK: {team.streakScore10}/10</span>
                       </div>
                     </div>
                   </article>
