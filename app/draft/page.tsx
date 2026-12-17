@@ -4744,11 +4744,161 @@ export default function DraftPage() {
   };
 
   return (
-    <div className="bg-[#f4f1ea] text-black min-h-screen p-3 sm:p-6 lg:p-8 font-serif text-sm">
-      <div className="w-full mx-auto space-y-5">
+    <div className="bg-[#f4f1ea] text-black min-h-screen p-3 sm:p-5 font-serif text-sm">
+      <div className="w-full mx-auto space-y-3">
 
         {/* ========================================================================= */}
-        {/* CLEAN TOP HEADER: Title on Left, Action Buttons & Live Drafts Off to Right */}
+        {/* NHL DRAFT BROADCAST TICKER BAR (TOP OF PAGE LIKE A TICKER)               */}
+        {/* ========================================================================= */}
+        {projectedFloorRows.length > 0 && (() => {
+          const activeTickerRows = projectedFloorRows.filter(r => !isSlotPassed(r.transaction));
+          const curIdx = Math.max(
+            0,
+            activeTickerRows.findIndex(r => Number(r.pk) === Number(nextEmptyPickSlot.pk))
+          );
+          const startIdx = Math.max(0, curIdx - 3);
+          const tickerSlots = activeTickerRows.slice(startIdx, startIdx + 12);
+          return (
+            <div className="bg-[#111318] text-white border border-black/25 shadow-xs overflow-hidden">
+              {/* Top Bar of Ticker */}
+              <div className="flex items-center justify-between gap-2 px-3 py-1 bg-black border-b border-neutral-800 font-mono">
+                <div className="flex items-center gap-2">
+                  <span className="bg-amber-400 text-black text-[10px] font-black uppercase px-2 py-0.5">
+                    NHL &apos;95 DRAFT TICKER
+                  </span>
+                  <span className="text-xs font-black uppercase text-amber-300">
+                    {activeFloorSeasonMeta?.seasonBadge}
+                  </span>
+                  <span className="text-[11px] text-neutral-400 hidden sm:inline">
+                    &bull; {selectedPicksForFloor.length} of {projectedFloorRows.length} Picks Made
+                  </span>
+                </div>
+
+                {selectedPicksForFloor.length > 0 && (
+                  <button
+                    type="button"
+                    disabled={isPushingDiscordPick}
+                    onClick={() => handlePushPickToDiscord(selectedPicksForFloor[selectedPicksForFloor.length - 1])}
+                    className="bg-indigo-900 hover:bg-indigo-800 disabled:opacity-50 text-amber-300 font-mono text-[10px] font-black uppercase px-2.5 py-0.5 border border-indigo-400 cursor-pointer shrink-0 flex items-center gap-1"
+                    title={`Push Pick #${selectedPicksForFloor[selectedPicksForFloor.length - 1].pk} to ${activeDiscordChannelLabel}`}
+                  >
+                    <Send className="w-3 h-3" />
+                    <span>
+                      {isPushingDiscordPick
+                        ? 'Pushing...'
+                        : `Push Pick #${selectedPicksForFloor[selectedPicksForFloor.length - 1].pk} to Discord`}
+                    </span>
+                  </button>
+                )}
+              </div>
+
+              {/* Compact Broadcast Pick Cards Row */}
+              <div className="flex items-stretch gap-1.5 overflow-x-auto px-2.5 py-1.5">
+                {tickerSlots.map((slot) => {
+                  const isPassed = isSlotPassed(slot.transaction);
+                  const isFilled = Boolean(slot.player && slot.player !== 'N/A' && slot.player.trim() !== '');
+                  const isOnClock = !isFilled && !isPassed && Number(slot.pk) === Number(nextEmptyPickSlot.pk);
+                  const ovrHm = isFilled && slot.ovr ? getDraftOvrBadgeStyle(slot.ovr) : null;
+                  return (
+                    <button
+                      type="button"
+                      key={`ticker-${slot.leagueId}-${slot.pk}`}
+                      onClick={() => {
+                        if (isFilled) {
+                          setPodium(slot);
+                        } else if (isUltraMagnusAdmin && !isPassed) {
+                          setOverridePickSlot(slot);
+                        }
+                      }}
+                      className={`shrink-0 min-w-[140px] sm:min-w-[155px] px-2 py-1 border text-left transition-all cursor-pointer flex items-center gap-1.5 ${
+                        isOnClock
+                          ? 'bg-amber-400 text-black border-white ring-1 ring-amber-300 shadow-xs'
+                          : isPassed
+                            ? 'bg-[#1c1b18] text-neutral-300 border-amber-700/50 opacity-85'
+                            : isFilled
+                              ? 'bg-[#1a202c] hover:bg-[#242c3d] text-white border-emerald-500/50'
+                              : 'bg-[#171920] hover:bg-[#20242e] text-neutral-200 border-neutral-700/70'
+                      }`}
+                    >
+                      <div
+                        className={`flex flex-col items-center justify-center px-1.5 py-0.5 border shrink-0 font-mono ${
+                          isOnClock
+                            ? 'bg-black text-amber-300 border-black'
+                            : isPassed
+                              ? 'bg-neutral-700 text-amber-300 border-neutral-600'
+                              : isFilled
+                                ? 'bg-emerald-700 text-white border-black'
+                                : 'bg-neutral-800 text-neutral-300 border-neutral-600'
+                        }`}
+                      >
+                        <span className="text-[11px] font-black leading-none">
+                          #{slot.pk}
+                        </span>
+                        <span className="text-[8px] font-bold uppercase leading-tight opacity-85">
+                          R{slot.rd}
+                        </span>
+                      </div>
+
+                      {slot.logo && (
+                        <div className="w-6 h-6 bg-white border border-black/40 p-0.5 flex items-center justify-center shrink-0">
+                          <img src={slot.logo} alt="" className="w-full h-full object-contain" />
+                        </div>
+                      )}
+
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-1">
+                          <div
+                            className={`text-[11px] font-black uppercase tracking-tight truncate ${
+                              isOnClock ? 'text-black' : 'text-white'
+                            }`}
+                          >
+                            {isFilled ? slot.player : isPassed ? `${slot.team} — PASSED` : slot.team}
+                          </div>
+                          {isFilled && (
+                            <div className="flex items-center gap-0.5 shrink-0 font-mono">
+                              {slot.pos && (
+                                <span className="text-[9px] font-black px-1 py-0 bg-neutral-800 text-white">
+                                  {slot.pos}
+                                </span>
+                              )}
+                              {ovrHm && (
+                                <span
+                                  style={{ backgroundColor: ovrHm.bg, color: ovrHm.text }}
+                                  className="text-[9px] font-black px-1 py-0"
+                                >
+                                  {slot.ovr}
+                                </span>
+                              )}
+                            </div>
+                          )}
+                        </div>
+
+                        <div
+                          className={`text-[9px] font-mono truncate ${
+                            isOnClock
+                              ? 'text-black font-black uppercase'
+                              : isFilled
+                                ? 'text-emerald-300 font-bold uppercase'
+                                : 'text-neutral-400 font-bold uppercase'
+                          }`}
+                        >
+                          {isOnClock
+                            ? `★ ON CLOCK (${slot.coachName || 'TBA'})`
+                            : isFilled
+                              ? `${slot.team}${slot.coachName ? ` • ${slot.coachName}` : ''}`
+                              : `${slot.coachName || 'TBA'}`}
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })()}
+
+        {/* ========================================================================= */}
+        {/* CLEAN TOP HEADER: Title on Left, Active Drafts & View Dropdown on Right   */}
         {/* ========================================================================= */}
         <header className="bg-[#fdfaf5] border border-black/20 px-4 sm:px-5 py-3 shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           {/* Left: Clean Title */}
@@ -4836,159 +4986,6 @@ export default function DraftPage() {
         {/* ========================================================================= */}
         {activeTab === 'floor' && (
           <div className="space-y-4">
-            {/* ========================================================================= */}
-            {/* NHL DRAFT BROADCAST TICKER BAR (LARGE, EASY-TO-READ PICK CARDS) */}
-            {/* ========================================================================= */}
-            {projectedFloorRows.length > 0 && (() => {
-              const activeTickerRows = projectedFloorRows.filter(r => !isSlotPassed(r.transaction));
-              const curIdx = Math.max(
-                0,
-                activeTickerRows.findIndex(r => Number(r.pk) === Number(nextEmptyPickSlot.pk))
-              );
-              const startIdx = Math.max(0, curIdx - 3);
-              const tickerSlots = activeTickerRows.slice(startIdx, startIdx + 12);
-              return (
-                <div className="bg-[#111318] text-white border border-black/25 shadow-xs overflow-hidden">
-                  {/* Top Bar of Ticker */}
-                  <div className="flex items-center justify-between gap-3 px-4 py-2 bg-black border-b border-neutral-800 font-mono">
-                    <div className="flex items-center gap-2.5">
-                      <span className="bg-amber-400 text-black text-xs font-black uppercase px-2.5 py-0.5 border border-black">
-                        NHL &apos;95 DRAFT TICKER
-                      </span>
-                      <span className="text-xs sm:text-sm font-black uppercase text-amber-300">
-                        {activeFloorSeasonMeta?.seasonBadge}
-                      </span>
-                      <span className="text-xs text-neutral-400 hidden sm:inline">
-                        &bull; {selectedPicksForFloor.length} of {projectedFloorRows.length} Picks Made
-                      </span>
-                    </div>
-
-                    {selectedPicksForFloor.length > 0 && (
-                      <button
-                        type="button"
-                        disabled={isPushingDiscordPick}
-                        onClick={() => handlePushPickToDiscord(selectedPicksForFloor[selectedPicksForFloor.length - 1])}
-                        className="bg-indigo-900 hover:bg-indigo-800 disabled:opacity-50 text-amber-300 font-mono text-xs font-black uppercase px-3 py-1 border border-indigo-400 cursor-pointer shrink-0 flex items-center gap-1.5"
-                        title={`Push Pick #${selectedPicksForFloor[selectedPicksForFloor.length - 1].pk} to ${activeDiscordChannelLabel}`}
-                      >
-                        <Send className="w-3.5 h-3.5" />
-                        <span>
-                          {isPushingDiscordPick
-                            ? 'Pushing...'
-                            : `Push Pick #${selectedPicksForFloor[selectedPicksForFloor.length - 1].pk} to Discord`}
-                        </span>
-                      </button>
-                    )}
-                  </div>
-
-                  {/* Large Broadcast Pick Cards Row */}
-                  <div className="flex items-stretch gap-2 overflow-x-auto px-3 py-2">
-                    {tickerSlots.map((slot) => {
-                      const isPassed = isSlotPassed(slot.transaction);
-                      const isFilled = Boolean(slot.player && slot.player !== 'N/A' && slot.player.trim() !== '');
-                      const isOnClock = !isFilled && !isPassed && Number(slot.pk) === Number(nextEmptyPickSlot.pk);
-                      const ovrHm = isFilled && slot.ovr ? getDraftOvrBadgeStyle(slot.ovr) : null;
-                      return (
-                        <button
-                          type="button"
-                          key={`ticker-${slot.leagueId}-${slot.pk}`}
-                          onClick={() => {
-                            if (isFilled) {
-                              setPodium(slot);
-                            } else if (isUltraMagnusAdmin && !isPassed) {
-                              setOverridePickSlot(slot);
-                            }
-                          }}
-                          className={`shrink-0 min-w-[140px] sm:min-w-[155px] px-2 py-1 border text-left transition-all cursor-pointer flex items-center gap-1.5 ${
-                            isOnClock
-                              ? 'bg-amber-400 text-black border-white ring-1 ring-amber-300 shadow-xs'
-                              : isPassed
-                                ? 'bg-[#1c1b18] text-neutral-300 border-amber-700/50 opacity-85'
-                                : isFilled
-                                  ? 'bg-[#1a202c] hover:bg-[#242c3d] text-white border-emerald-500/50'
-                                  : 'bg-[#171920] hover:bg-[#20242e] text-neutral-200 border-neutral-700/70'
-                          }`}
-                        >
-                          {/* Pick Number & Round Badge */}
-                          <div
-                            className={`flex flex-col items-center justify-center px-1.5 py-0.5 border shrink-0 font-mono ${
-                              isOnClock
-                                ? 'bg-black text-amber-300 border-black'
-                                : isPassed
-                                  ? 'bg-neutral-700 text-amber-300 border-neutral-600'
-                                  : isFilled
-                                    ? 'bg-emerald-700 text-white border-black'
-                                    : 'bg-neutral-800 text-neutral-300 border-neutral-600'
-                            }`}
-                          >
-                            <span className="text-[11px] font-black leading-none">
-                              #{slot.pk}
-                            </span>
-                            <span className="text-[8px] font-bold uppercase leading-tight opacity-85">
-                              R{slot.rd}
-                            </span>
-                          </div>
-
-                          {/* Team Logo */}
-                          {slot.logo && (
-                            <div className="w-6 h-6 bg-white border border-black/40 p-0.5 flex items-center justify-center shrink-0">
-                              <img src={slot.logo} alt="" className="w-full h-full object-contain" />
-                            </div>
-                          )}
-
-                          {/* Player / Franchise Info */}
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center justify-between gap-1">
-                              <div
-                                className={`text-[11px] font-black uppercase tracking-tight truncate ${
-                                  isOnClock ? 'text-black' : 'text-white'
-                                }`}
-                              >
-                                {isFilled ? slot.player : isPassed ? `${slot.team} — PASSED` : slot.team}
-                              </div>
-                              {isFilled && (
-                                <div className="flex items-center gap-0.5 shrink-0 font-mono">
-                                  {slot.pos && (
-                                    <span className="text-[9px] font-black px-1 py-0 bg-neutral-800 text-white">
-                                      {slot.pos}
-                                    </span>
-                                  )}
-                                  {ovrHm && (
-                                    <span
-                                      style={{ backgroundColor: ovrHm.bg, color: ovrHm.text }}
-                                      className="text-[9px] font-black px-1 py-0"
-                                    >
-                                      {slot.ovr}
-                                    </span>
-                                  )}
-                                </div>
-                              )}
-                            </div>
-
-                            <div
-                              className={`text-[9px] font-mono truncate ${
-                                isOnClock
-                                  ? 'text-black font-black uppercase'
-                                  : isFilled
-                                    ? 'text-emerald-300 font-bold uppercase'
-                                    : 'text-neutral-400 font-bold uppercase'
-                              }`}
-                            >
-                              {isOnClock
-                                ? `★ ON CLOCK (${slot.coachName || 'TBA'})`
-                                : isFilled
-                                  ? `${slot.team}${slot.coachName ? ` • ${slot.coachName}` : ''}`
-                                  : `${slot.coachName || 'TBA'}`}
-                            </div>
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              );
-            })()}
-
             {/* MAIN 2-COLUMN DRAFT STAGE: Left (7 cols: Podium + Selection + Team Roster), Right (5 cols: Top Available + Chat) */}
             <div className="grid grid-cols-12 gap-4 items-start">
               
