@@ -217,6 +217,7 @@ export default function StandingsPage() {
 
   // Playoff Cutoff Count State (loaded from Leagues table playoff_teams column)
   const [playoffCutoffCount, setPlayoffCutoffCount] = useState<number>(8);
+  const [leagueTeamCount, setLeagueTeamCount] = useState<number>(0);
 
   // Hover state for Team Season Rankings popover card
   const [hoveredTeamCard, setHoveredTeamCard] = useState<{
@@ -1054,6 +1055,7 @@ export default function StandingsPage() {
     if (resolvedGamesPerTeam > 0) {
       setGamesPerTeam(resolvedGamesPerTeam);
     }
+    setLeagueTeamCount(allTeamsData.length || freshStandings.length);
 
     // Build lookup by team id for PTS% and SoS / Remaining Opponents calculation
     const teamLookupById: Record<number, any> = {};
@@ -1426,26 +1428,39 @@ export default function StandingsPage() {
   // Monte Carlo Playoff Qualification Probability (%)
   const playoffProbMap = useMemo(() => {
     const map = new Map<number, number>();
-    if (isGlobalMode || activeCutoffCount <= 0 || rankedPool.length <= activeCutoffCount) {
+    if (isGlobalMode || activeCutoffCount <= 0 || rankedPool.length === 0) {
       return map;
     }
 
-    const n = rankedPool.length;
+    const tabLeagueTeams = currentTab === 'ALL'
+      ? leagueTeamCount
+      : (availableConferences.includes(currentTab) && availableConferences.length > 0
+          ? Math.ceil(leagueTeamCount / availableConferences.length)
+          : leagueTeamCount);
+    const n = Math.max(rankedPool.length, tabLeagueTeams);
+    if (n <= activeCutoffCount) {
+      return map;
+    }
+
+    const seasonGames = gamesPerTeam > 0 ? gamesPerTeam : 56;
     const teamIds = rankedPool.map((t: any) => Number(t.id ?? t.team_id));
     const idxById = new Map<number, number>();
     teamIds.forEach((id: number, idx: number) => idxById.set(id, idx));
 
-    const basePts = rankedPool.map((t: any) => Number(t.pts) || 0);
-    const baseWins = rankedPool.map((t: any) => Number(t.wins) || 0);
-    const baseGd = rankedPool.map((t: any) => Number(t.gd) || 0);
-    // Bayesian-smoothed team strength (50% prior over 4 games)
-    const strengths = rankedPool.map((t: any) => {
+    const basePts = new Array(n).fill(0);
+    const baseWins = new Array(n).fill(0);
+    const baseGd = new Array(n).fill(0);
+    const strengths = new Array(n).fill(0.5);
+    rankedPool.forEach((t: any, i: number) => {
+      basePts[i] = Number(t.pts) || 0;
+      baseWins[i] = Number(t.wins) || 0;
+      baseGd[i] = Number(t.gd) || 0;
       const gp = Number(t.gp) || 0;
-      const pts = Number(t.pts) || 0;
-      return (pts + 4) / (gp * 2 + 8);
+      // Bayesian-smoothed team strength (50% prior over 4 games)
+      strengths[i] = (basePts[i] + 4) / (gp * 2 + 8);
     });
 
-    // Build deduplicated remaining matchups (i < j) plus any unpaired remaining games
+    // Build deduplicated remaining matchups (i < j) plus any unpaired / 0-GP remaining games
     const matchups: Array<[number, number, number]> = [];
     const pairedCounts = new Array(n).fill(0);
     rankedPool.forEach((t: any, i: number) => {
@@ -1462,11 +1477,13 @@ export default function StandingsPage() {
     });
 
     const soloGames: Array<[number, number]> = [];
-    rankedPool.forEach((t: any, i: number) => {
-      const rem = Math.max(0, Number(t.remainingGames) || 0);
+    for (let i = 0; i < n; i++) {
+      const rem = i < rankedPool.length
+        ? Math.max(0, Number(rankedPool[i].remainingGames) || 0)
+        : seasonGames;
       const extra = Math.max(0, rem - pairedCounts[i]);
       if (extra > 0) soloGames.push([i, extra]);
-    });
+    }
 
     // Deterministic seeded PRNG (Mulberry32) so values don't flicker across re-renders
     let seed = 0x9e3779b9 ^ (n * 131 + activeCutoffCount * 17);
@@ -1547,7 +1564,7 @@ export default function StandingsPage() {
     });
 
     return map;
-  }, [isGlobalMode, activeCutoffCount, rankedPool, gamesPerTeam, seasons]);
+  }, [isGlobalMode, activeCutoffCount, rankedPool, gamesPerTeam, seasons, leagueTeamCount, currentTab, availableConferences]);
 
   const downloadCSV = () => {
     if (processedStandings.length === 0) return;
