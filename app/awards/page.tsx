@@ -330,6 +330,7 @@ export default function AwardsPage() {
         // Map (league_id, player_id) -> season stats from api_stats_with_names
         const playerSeasonStatsMap = new Map<string, any>();
         const careerStatsByName = new Map<string, { gp: number; g: number; a: number; pts: number; sog: number; chks: number; pim: number }>();
+        const careerGoalieStatsByName = new Map<string, { gp: number; w: number; so: number; saves: number; sa: number; toi: number }>();
         const statsBySeason = new Map<number, any[]>();
         rawApiStats.forEach((s: any) => {
           const lid = Number(s.league_id);
@@ -341,16 +342,27 @@ export default function AwardsPage() {
             }
           }
           const cleanPName = String(s.player_name || '').trim().toLowerCase();
-          if (cleanPName && String(s.pos_played || '').toUpperCase() !== 'G') {
-            const c = careerStatsByName.get(cleanPName) || { gp: 0, g: 0, a: 0, pts: 0, sog: 0, chks: 0, pim: 0 };
-            c.gp += Number(s.gp) || 0;
-            c.g += Number(s.total_goals) || 0;
-            c.a += Number(s.total_assists) || 0;
-            c.pts += Number(s.total_points) || 0;
-            c.sog += Number(s.total_sog) || 0;
-            c.chks += Number(s.total_chks) || 0;
-            c.pim += Number(s.total_pim) || 0;
-            careerStatsByName.set(cleanPName, c);
+          if (cleanPName) {
+            if (String(s.pos_played || '').toUpperCase() === 'G') {
+              const g = careerGoalieStatsByName.get(cleanPName) || { gp: 0, w: 0, so: 0, saves: 0, sa: 0, toi: 0 };
+              g.gp += Number(s.gp) || 0;
+              g.w += Number(s.wins) || 0;
+              g.so += Number(s.shutouts) || 0;
+              g.saves += Number(s.total_saves) || 0;
+              g.sa += Number(s.total_shots_against) || 0;
+              g.toi += Number(s.toi_minutes) || 0;
+              careerGoalieStatsByName.set(cleanPName, g);
+            } else {
+              const c = careerStatsByName.get(cleanPName) || { gp: 0, g: 0, a: 0, pts: 0, sog: 0, chks: 0, pim: 0 };
+              c.gp += Number(s.gp) || 0;
+              c.g += Number(s.total_goals) || 0;
+              c.a += Number(s.total_assists) || 0;
+              c.pts += Number(s.total_points) || 0;
+              c.sog += Number(s.total_sog) || 0;
+              c.chks += Number(s.total_chks) || 0;
+              c.pim += Number(s.total_pim) || 0;
+              careerStatsByName.set(cleanPName, c);
+            }
           }
           if (lid) {
             const arr = statsBySeason.get(lid) || [];
@@ -444,8 +456,20 @@ export default function AwardsPage() {
           const statBadges: Array<{ label: string; value: string }> = [];
 
           if (aid === 22 && pName) {
+            const gStat = careerGoalieStatsByName.get(pName.trim().toLowerCase());
             const cStat = careerStatsByName.get(pName.trim().toLowerCase());
-            if (cStat && cStat.gp > 0) {
+            if (gStat && gStat.gp > 0 && (!cStat || gStat.gp >= cStat.gp)) {
+              const gaaStr = gStat.toi > 0 && gStat.sa > 0 ? (((gStat.sa - gStat.saves) * 15) / gStat.toi).toFixed(2) : '0.00';
+              const svStr = gStat.sa > 0 ? (gStat.saves / gStat.sa).toFixed(3).replace(/^0/, '') : '--';
+              statLine = `Career: ${gStat.gp} GP • ${gStat.w} W • ${gStat.so} SO • ${svStr} SV% • ${gaaStr} GAA`;
+              statBadges.push(
+                { label: 'CAREER GP', value: String(gStat.gp) },
+                { label: 'W', value: String(gStat.w) },
+                { label: 'SO', value: String(gStat.so) },
+                { label: 'SV%', value: svStr },
+                { label: 'GAA', value: gaaStr }
+              );
+            } else if (cStat && cStat.gp > 0) {
               statLine = `Career: ${cStat.gp} GP • ${cStat.g} G • ${cStat.a} A • ${cStat.pts} PTS • ${cStat.chks} CHK`;
               statBadges.push(
                 { label: 'CAREER GP', value: String(cStat.gp) },
@@ -595,7 +619,8 @@ export default function AwardsPage() {
             row.coach_id ? Number(row.coach_id) : null
           );
           if (entry) {
-            winnersByAwardSeason.set(`${aid}-${lid}`, entry);
+            const winKey = aid === 22 ? `${aid}-${lid}-${row.award_unique ?? entry.winner_name}` : `${aid}-${lid}`;
+            winnersByAwardSeason.set(winKey, entry);
           } else if (aid === 17 && row.trophy_image_url) {
             const sBadge = W_SEASON_MAP[lid] || `W${String(lid).padStart(2, '0')}`;
             winnersByAwardSeason.set(`${aid}-${lid}`, {

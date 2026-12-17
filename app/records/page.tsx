@@ -420,6 +420,7 @@ export default function RecordsPage() {
   const [specificRecord, setSpecificRecord] = useState<string>('total_points');
 
   const [leaderboard, setLeaderboard] = useState<any[]>([]);
+  const [approachingPlayers, setApproachingPlayers] = useState<any[]>([]);
   const [leaderboardLimit, setLeaderboardLimit] = useState<10 | 50>(10);
   const [activeTeamRecordModal, setActiveTeamRecordModal] = useState<{ card: TeamRecordCard; limit: 10 | 50 } | null>(null);
   const [summaryList, setSummaryList] = useState<any[]>([]);
@@ -905,7 +906,7 @@ export default function RecordsPage() {
             if (!gKey) return;
             const gsKey = `${gKey}__${sid}`;
             const tmMeta = rowTid > 0 ? teamById.get(rowTid) : undefined;
-            const tName = String(row.team_name || tmMeta?.name || '').trim();
+            const tName = String(tmMeta?.abbr || row.team_name || tmMeta?.name || '').trim();
             const tLogo = String(row.logo_url || tmMeta?.logo || '').trim();
             const gWins = Number(row.wins || 0);
             const gSo = Number(row.shutouts || 0);
@@ -966,7 +967,7 @@ export default function RecordsPage() {
 
           const tid = Number(row.team_id || 0);
           const tmMeta = tid > 0 ? teamById.get(tid) : undefined;
-          const tName = String(row.team_name || tmMeta?.name || '').trim();
+          const tName = String(tmMeta?.abbr || row.team_name || tmMeta?.name || '').trim();
           const tLogo = String(row.logo_url || tmMeta?.logo || '').trim();
           // Include position in bucket key so a player who played both F and D on the same team has both rows summed
           const teamPosKey = `${(tName || (tid > 0 ? `tid_${tid}` : 'default')).toLowerCase()}__${pos || 'S'}`;
@@ -1163,8 +1164,9 @@ export default function RecordsPage() {
 
           const tid = Number(row.team_id || archive.seasonPidToMeta.get(`${sid}_${pid}`)?.teamId || 0);
           const tmMeta = tid > 0 ? teamById.get(tid) : undefined;
-          if (tmMeta?.name && !bucket.teams.includes(tmMeta.name)) {
-            bucket.teams.push(tmMeta.name);
+          const tAbbrOrName = tmMeta?.abbr || tmMeta?.name;
+          if (tAbbrOrName && !bucket.teams.includes(tAbbrOrName)) {
+            bucket.teams.push(tAbbrOrName);
           }
           if (tmMeta?.logo && !bucket.logos.includes(tmMeta.logo)) {
             bucket.logos.push(tmMeta.logo);
@@ -1400,6 +1402,15 @@ export default function RecordsPage() {
           };
         });
 
+        // Determine latest active season in scope so we can flag active players approaching Top 10 / Top 50
+        let latestActiveSeasonId = 0;
+        archive.apiRows.forEach((row: any) => {
+          const sid = Number(row.league_id ?? row.season_id ?? 0);
+          if (sid > latestActiveSeasonId && matchesSelectedLeague(sid)) {
+            latestActiveSeasonId = sid;
+          }
+        });
+
         // Helper to get formatted value & record season for any metric
         const getMetricRecordList = (metricKey: string) => {
           const isGoalieMetric = metricKey.includes('goalie_');
@@ -1453,6 +1464,11 @@ export default function RecordsPage() {
                   : 'League Alumni',
               team_logo: row.team_logos?.[row.team_logos.length - 1] || row.team_logos?.[0] || '',
               value: displayVal,
+              raw_value: rawVal,
+              is_active: Array.isArray(row.seasons_played) && latestActiveSeasonId > 0 && row.seasons_played.includes(latestActiveSeasonId),
+              is_asc: isAscMetric,
+              is_gaa: isGaaMetric,
+              is_sv: isSvMetric,
               record_season: recordSeason,
               first_season: row.first_season,
               last_season: row.last_season,
@@ -1461,9 +1477,10 @@ export default function RecordsPage() {
           });
         };
 
-        // D. Build Leaderboard for Current Specific Record (store up to Top 50 so user can toggle Top 10 / Top 50)
-        const currentRanked = getMetricRecordList(specificRecord).slice(0, 50);
-        setLeaderboard(currentRanked);
+        // D. Build Leaderboard for Current Specific Record (store up to Top 50 + active approaching players)
+        const fullRanked = getMetricRecordList(specificRecord);
+        setLeaderboard(fullRanked.slice(0, 50));
+        setApproachingPlayers(fullRanked.filter((r) => r.is_active));
 
         // E. Build Summary Cards across all key metrics
         const summaries = SUMMARY_METRICS.map(m => {
@@ -2287,226 +2304,275 @@ export default function RecordsPage() {
       )}
 
       {/* ==================================================== */}
-      {/* 3. RANKED TOP 10 LEADERBOARD TABLE                   */}
+      {/* 3 & 4. 2-COLUMN: SELECTED LEADERBOARD + SUMMARY      */}
       {/* ==================================================== */}
-      <section className="mb-10">
-        <div className="bg-white border border-black/20 rounded-sm shadow-xs p-4 sm:p-6">
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b-2 border-black pb-3 mb-4 gap-2">
-            <div>
-              <h2 className="text-xl sm:text-2xl font-black uppercase tracking-tight flex items-center gap-2">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start mb-10">
+        {/* LEFT COLUMN (7 COLS): SELECTED RECORD LEADERBOARD + APPROACHING PLAYERS */}
+        <section className="xl:col-span-7 space-y-4">
+          <div className="bg-white border border-black/20 rounded-sm shadow-xs p-4 sm:p-5">
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b-2 border-black pb-3 mb-3 gap-2">
+              <div>
+                <h2 className="text-lg sm:text-xl font-black uppercase tracking-tight flex items-center gap-2">
+                  {activeLeagueObj.logoUrl && (
+                    <img
+                      src={activeLeagueObj.logoUrl}
+                      alt={activeLeagueObj.name}
+                      className="h-5 w-auto object-contain"
+                    />
+                  )}
+                  <span>{currentCategoryDef.label} — Top {leaderboardLimit} ({leagueName})</span>
+                </h2>
+                <p className="text-[11px] font-bold uppercase italic text-gray-600 mt-0.5">
+                  All-time top {leaderboardLimit} record holders in {leagueName}.
+                </p>
+              </div>
+              <div className="flex items-center border border-black rounded overflow-hidden shrink-0">
+                {([10, 50] as const).map((lim) => (
+                  <button
+                    key={lim}
+                    type="button"
+                    onClick={() => setLeaderboardLimit(lim)}
+                    className={`px-3 py-1 text-xs font-black uppercase cursor-pointer transition ${
+                      leaderboardLimit === lim
+                        ? 'bg-yellow-300 text-black'
+                        : 'bg-white text-black hover:bg-neutral-100'
+                    }`}
+                  >
+                    Top {lim}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="overflow-x-auto -mx-2 sm:mx-0">
+              <table className="w-full text-left text-xs border-collapse min-w-[460px]">
+                <thead>
+                  <tr className="bg-black text-white uppercase text-[10px] font-black">
+                    <th className="py-2.5 px-2.5 border-r border-neutral-800 w-12 text-center">Rank</th>
+                    <th className="py-2.5 px-2.5 border-r border-neutral-800">Player</th>
+                    <th className="py-2.5 px-2.5 border-r border-neutral-800">Teams</th>
+                    <th className="py-2.5 px-2.5 text-center bg-neutral-900 border-r border-neutral-800 w-20">
+                      {currentCategoryDef.unit}
+                    </th>
+                    <th className="py-2.5 px-2.5 text-center w-36">Scope</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-black/10">
+                  {loading ? (
+                    <tr>
+                      <td colSpan={5} className="py-10 text-center text-xs font-bold uppercase italic text-neutral-500 animate-pulse">
+                        Retrieving all-time record archives...
+                      </td>
+                    </tr>
+                  ) : leaderboard.length > 0 ? (
+                    leaderboard.slice(0, leaderboardLimit).map((r, index) => {
+                      const isFirst = r.rank === 1;
+                      return (
+                        <tr
+                          key={index}
+                          className={`transition font-bold ${
+                            isFirst
+                              ? 'bg-yellow-100 font-black hover:bg-yellow-200'
+                              : index % 2 === 0 ? 'bg-gray-50 hover:bg-yellow-50' : 'bg-white hover:bg-yellow-50'
+                          }`}
+                        >
+                          <td className="py-2 px-2.5 border-r border-black/15 text-center font-mono font-black">
+                            {isFirst ? (
+                              <span className="bg-black text-white px-1.5 py-0.5 rounded text-[11px]">
+                                #1
+                              </span>
+                            ) : (
+                              <span className="text-gray-700">#{r.rank}</span>
+                            )}
+                          </td>
+                          <td className="py-2 px-2.5 border-r border-black/15 uppercase font-black text-black">
+                            <div className="flex items-center gap-1.5">
+                              {r.team_logo && (
+                                <img src={r.team_logo} alt="Team" className="w-4 h-4 object-contain flex-shrink-0" />
+                              )}
+                              <span className={isFirst ? 'text-black font-black' : 'text-blue-900'}>
+                                {r.player_name}
+                              </span>
+                              {r.is_active && (
+                                <span className="bg-emerald-100 text-emerald-800 border border-emerald-300 px-1 py-0 text-[8px] font-mono font-black rounded-xs">
+                                  ACT
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                          <td className="py-2 px-2.5 border-r border-black/15 text-[11px] font-mono truncate max-w-[160px] text-gray-700" title={r.teams}>
+                            {r.teams}
+                          </td>
+                          <td className="py-2 px-2.5 text-center font-mono font-black border-r border-black/15 bg-blue-50/60 text-red-700 text-sm">
+                            {r.value}
+                          </td>
+                          <td className="py-2 px-2.5 text-center font-bold text-[11px] font-mono bg-neutral-50 text-gray-700">
+                            {r.record_season}
+                          </td>
+                        </tr>
+                      );
+                    })
+                  ) : (
+                    <tr>
+                      <td colSpan={5} className="py-8 text-center text-xs font-bold uppercase italic text-neutral-500">
+                        No records found for {leagueName}.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* ACTIVE PLAYERS APPROACHING TOP 10 / TOP 50 */}
+          {(() => {
+            const thresholdRow = leaderboard[Math.min(leaderboardLimit, leaderboard.length) - 1];
+            const approaching = approachingPlayers
+              .filter((r) => r.rank > leaderboardLimit)
+              .slice(0, 8);
+            if (!approaching.length) return null;
+            return (
+              <div className="bg-white border border-black/20 rounded-sm shadow-xs p-3.5 sm:p-4">
+                <div className="flex items-center justify-between gap-2 border-b border-black/15 pb-2 mb-2.5">
+                  <div className="flex items-center gap-2">
+                    <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+                    <h3 className="text-xs sm:text-sm font-black uppercase tracking-tight">
+                      Active Players Approaching Top {leaderboardLimit}
+                    </h3>
+                  </div>
+                  {thresholdRow && (
+                    <span className="text-[10px] font-mono font-bold uppercase text-gray-600">
+                      #{leaderboardLimit} Cutoff: {thresholdRow.value} {currentCategoryDef.unit}
+                    </span>
+                  )}
+                </div>
+                <div className="divide-y divide-black/10 text-xs">
+                  {approaching.map((ap) => {
+                    let gapText = '';
+                    if (thresholdRow) {
+                      if (ap.is_asc) {
+                        const diff = Math.max(0, ap.raw_value - thresholdRow.raw_value);
+                        gapText = `${diff.toFixed(2)} above #${leaderboardLimit}`;
+                      } else if (ap.is_sv) {
+                        const diff = Math.max(0, thresholdRow.raw_value - ap.raw_value);
+                        gapText = `${diff.toFixed(3).replace(/^0/, '')} behind #${leaderboardLimit}`;
+                      } else {
+                        const diff = Math.max(0, Math.ceil(thresholdRow.raw_value - ap.raw_value));
+                        gapText = diff === 0 ? `Tied for #${leaderboardLimit}` : `${diff} away from #${leaderboardLimit}`;
+                      }
+                    }
+                    return (
+                      <div key={ap.rank} className="py-1.5 flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="font-mono font-bold text-gray-500 w-8 shrink-0">#{ap.rank}</span>
+                          {ap.team_logo && (
+                            <img src={ap.team_logo} alt="Team" className="w-4 h-4 object-contain shrink-0" />
+                          )}
+                          <span className="font-black uppercase text-black truncate">{ap.player_name}</span>
+                          <span className="text-[10px] font-mono text-gray-500 truncate hidden sm:inline">
+                            ({ap.teams})
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0 font-mono">
+                          <span className="font-black text-blue-900">{ap.value} {currentCategoryDef.unit}</span>
+                          {gapText && (
+                            <span className="bg-emerald-50 text-emerald-800 border border-emerald-200 px-1.5 py-0.5 text-[10px] font-bold rounded-xs">
+                              {gapText}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })()}
+        </section>
+
+        {/* RIGHT COLUMN (5 COLS): ALL-TIME SINGLE-LINE SUMMARY (CATEGORIES LEADERS) */}
+        <section className="xl:col-span-5">
+          <div className="bg-white border border-black/20 rounded-sm shadow-xs p-4 sm:p-5">
+            <div className="border-b-2 border-black pb-2.5 mb-3">
+              <h2 className="text-lg sm:text-xl font-black uppercase tracking-tight flex items-center gap-2">
                 {activeLeagueObj.logoUrl && (
                   <img
                     src={activeLeagueObj.logoUrl}
                     alt={activeLeagueObj.name}
-                    className="h-6 w-auto object-contain"
+                    className="h-5 w-auto object-contain"
                   />
                 )}
-                <span>{currentCategoryDef.label} — Top {leaderboardLimit} Leaderboard ({leagueName})</span>
+                <span>Category Leaders ({leagueName})</span>
               </h2>
-              <p className="text-xs font-bold uppercase italic text-gray-600 mt-0.5">
-                All-time top {leaderboardLimit} historical record holders in {leagueName}.
+              <p className="text-[11px] font-bold uppercase italic text-gray-600 mt-0.5">
+                Click any category to load Top 10 or Top 50 on the left.
               </p>
             </div>
-            <div className="flex items-center border border-black rounded overflow-hidden shrink-0">
-              {([10, 50] as const).map((lim) => (
-                <button
-                  key={lim}
-                  type="button"
-                  onClick={() => setLeaderboardLimit(lim)}
-                  className={`px-3 py-1 text-xs font-black uppercase cursor-pointer transition ${
-                    leaderboardLimit === lim
-                      ? 'bg-yellow-300 text-black'
-                      : 'bg-white text-black hover:bg-neutral-100'
-                  }`}
-                >
-                  Top {lim}
-                </button>
-              ))}
-            </div>
-          </div>
 
-          {/* Mobile Swipe Notice */}
-          <div className="md:hidden flex items-center justify-between text-[10px] font-sans font-bold text-black/60 px-3 py-1.5 bg-[#ebd9c0]/50 border border-black/15 mb-2 rounded-xs uppercase tracking-wider">
-            <span>↔ Swipe table sideways for full records</span>
-            <span>{leaderboard.length} Leaders</span>
-          </div>
+            <div className="divide-y divide-black/15 border border-black/15">
+              {summaryList.map((item, idx) => {
+                const isSelected = item.id === specificRecord;
+                return (
+                  <div
+                    key={idx}
+                    onClick={() => handleSelectSpecificRecord(item.id)}
+                    className={`flex items-center justify-between p-2.5 transition cursor-pointer gap-2 ${
+                      isSelected ? 'bg-yellow-200 font-black' : 'hover:bg-yellow-50 bg-white'
+                    }`}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="font-black uppercase text-[11px] text-black flex items-center gap-1.5 truncate">
+                        {isSelected && <span className="text-red-700 font-black">&bull;</span>}
+                        <span className="truncate">{item.label}</span>
+                      </div>
+                      <div className="flex items-center gap-1.5 mt-0.5 min-w-0">
+                        {item.team_logo && (
+                          <img src={item.team_logo} alt="Logo" className="w-3.5 h-3.5 object-contain shrink-0" />
+                        )}
+                        <span className="font-bold text-gray-800 text-xs uppercase truncate">
+                          {item.holder}
+                        </span>
+                        <span className="bg-black text-yellow-400 px-1.5 py-0 font-mono font-black text-[10px] rounded-xs shrink-0">
+                          {item.value} {item.unit}
+                        </span>
+                      </div>
+                    </div>
 
-          <div className="overflow-x-auto -mx-2 sm:mx-0">
-            <table className="w-full text-left text-xs border-collapse min-w-[650px]">
-              <thead>
-                <tr className="bg-black text-white uppercase text-[10px] font-black">
-                  <th className="py-3 px-3 border-r border-neutral-800 w-14 text-center">Rank</th>
-                  <th className="py-3 px-3 border-r border-neutral-800">Player</th>
-                  <th className="py-3 px-3 border-r border-neutral-800">Teams</th>
-                  <th className="py-3 px-3 text-center bg-neutral-900 border-r border-neutral-800 w-28">
-                    {currentCategoryDef.unit}
-                  </th>
-                  <th className="py-3 px-3 text-center border-r border-neutral-800 w-36">Record Scope</th>
-                  <th className="py-3 px-3 text-center border-r border-neutral-800 w-24">First</th>
-                  <th className="py-3 px-3 text-center w-24">Last</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-black/10">
-                {loading ? (
-                  <tr>
-                    <td colSpan={7} className="py-12 text-center text-xs font-bold uppercase italic text-neutral-500 animate-pulse">
-                      Retrieving all-time record archives...
-                    </td>
-                  </tr>
-                ) : leaderboard.length > 0 ? (
-                  leaderboard.slice(0, leaderboardLimit).map((r, index) => {
-                    const isFirst = r.rank === 1;
-                    return (
-                      <tr
-                        key={index}
-                        className={`transition font-bold ${
-                          isFirst
-                            ? 'bg-yellow-100 font-black hover:bg-yellow-200'
-                            : index % 2 === 0 ? 'bg-gray-50 hover:bg-yellow-50' : 'bg-white hover:bg-yellow-50'
+                    <div className="flex items-center gap-1.5 shrink-0 font-mono text-[10px]">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleSelectSpecificRecord(item.id);
+                          setLeaderboardLimit(10);
+                        }}
+                        className={`font-black uppercase cursor-pointer px-1.5 py-0.5 border border-black/20 rounded-xs ${
+                          isSelected && leaderboardLimit === 10 ? 'bg-black text-yellow-400' : 'bg-white text-blue-700 hover:bg-neutral-100'
                         }`}
                       >
-                        <td className="py-3 px-3 border-r border-black/20 text-center font-mono font-black">
-                          {isFirst ? (
-                            <span className="bg-black text-white px-1.5 py-0.5 rounded text-[11px]">
-                              #1
-                            </span>
-                          ) : (
-                            <span className="text-gray-700">#{r.rank}</span>
-                          )}
-                        </td>
-                        <td className="py-3 px-3 border-r border-black/20 uppercase font-black text-black">
-                          <div className="flex items-center gap-2">
-                            {r.team_logo && (
-                              <img src={r.team_logo} alt="Team" className="w-4 h-4 object-contain flex-shrink-0" />
-                            )}
-                            <span className={isFirst ? 'text-black font-black' : 'text-blue-900'}>
-                              {r.player_name}
-                            </span>
-                          </div>
-                        </td>
-                        <td className="py-3 px-3 border-r border-black/20 text-xs font-mono truncate max-w-xs text-gray-700">
-                          {r.teams}
-                        </td>
-                        <td className="py-3 px-3 text-center font-mono font-black border-r border-black/20 bg-blue-50/60 text-red-700 text-sm">
-                          {r.value}
-                        </td>
-                        <td className="py-3 px-3 text-center font-bold text-xs font-mono border-r border-black/20 bg-neutral-50">
-                          {r.record_season}
-                        </td>
-                        <td className="py-3 px-3 text-center text-xs font-mono border-r border-black/20 text-gray-600">
-                          {r.first_season}
-                        </td>
-                        <td className="py-3 px-3 text-center text-xs font-mono text-gray-600">
-                          {r.last_season}
-                        </td>
-                      </tr>
-                    );
-                  })
-                ) : (
-                  <tr>
-                    <td colSpan={7} className="py-8 text-center text-xs font-bold uppercase italic text-neutral-500">
-                      No records found for {leagueName}.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      {/* ==================================================== */}
-      {/* 4. ALL CATEGORIES: SINGLE-LINE SUMMARY DIRECTORY    */}
-      {/* ==================================================== */}
-      <section className="mb-10">
-        <div className="bg-white border border-black/20 rounded-sm shadow-xs p-4 sm:p-6">
-          <div className="border-b-2 border-black pb-3 mb-4">
-            <h2 className="text-xl sm:text-2xl font-black uppercase tracking-tight flex items-center gap-2">
-              {activeLeagueObj.logoUrl && (
-                <img
-                  src={activeLeagueObj.logoUrl}
-                  alt={activeLeagueObj.name}
-                  className="h-5 w-auto object-contain"
-                />
-              )}
-              <span>All-Time Single-Line Summary ({leagueName})</span>
-            </h2>
-            <p className="text-xs font-bold uppercase italic text-gray-600 mt-0.5">
-              Click any record below to switch the active top 10 leaderboard above.
-            </p>
-          </div>
-
-          <div className="divide-y divide-black/20 border border-black/20">
-            {summaryList.map((item, idx) => {
-              const isSelected = item.id === specificRecord;
-              return (
-                <div
-                  key={idx}
-                  onClick={() => handleSelectSpecificRecord(item.id)}
-                  className={`flex flex-col md:flex-row items-start md:items-center justify-between p-3.5 transition cursor-pointer gap-3 ${
-                    isSelected ? 'bg-yellow-200 font-black' : 'hover:bg-yellow-50 bg-white'
-                  }`}
-                >
-                  {/* Metric Label */}
-                  <div className="w-full md:w-1/3 font-black uppercase text-xs text-black flex items-center gap-2">
-                    {isSelected && <span className="text-red-700 font-black">&bull;</span>}
-                    <span>{item.label}</span>
+                        10
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleSelectSpecificRecord(item.id);
+                          setLeaderboardLimit(50);
+                        }}
+                        className={`font-black uppercase cursor-pointer px-1.5 py-0.5 border border-black/20 rounded-xs ${
+                          isSelected && leaderboardLimit === 50 ? 'bg-black text-yellow-400' : 'bg-white text-emerald-800 hover:bg-neutral-100'
+                        }`}
+                      >
+                        50
+                      </button>
+                    </div>
                   </div>
-
-                  {/* Holder & Value */}
-                  <div className="w-full md:w-1/3 flex items-center gap-3">
-                    {item.team_logo && (
-                      <img src={item.team_logo} alt="Logo" className="w-4 h-4 object-contain flex-shrink-0" />
-                    )}
-                    <span className="font-black text-black text-sm uppercase">
-                      {item.holder}
-                    </span>
-                    <span className="bg-black text-yellow-400 px-2 py-0.5 font-mono font-black text-xs rounded">
-                      {item.value} {item.unit}
-                    </span>
-                    <span className="text-[10px] font-mono text-gray-600 uppercase">
-                      ({item.record_season})
-                    </span>
-                  </div>
-
-                  {/* Action Link */}
-                  <div className="w-full md:w-auto flex items-center justify-end gap-2">
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleSelectSpecificRecord(item.id);
-                        setLeaderboardLimit(10);
-                        window.scrollTo({ top: 0, behavior: 'smooth' });
-                      }}
-                      className={`text-xs font-black uppercase tracking-wider cursor-pointer ${
-                        isSelected && leaderboardLimit === 10 ? 'text-black underline' : 'text-blue-700 hover:underline'
-                      }`}
-                    >
-                      Top 10
-                    </button>
-                    <span className="text-gray-400">|</span>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleSelectSpecificRecord(item.id);
-                        setLeaderboardLimit(50);
-                        window.scrollTo({ top: 0, behavior: 'smooth' });
-                      }}
-                      className={`text-xs font-black uppercase tracking-wider cursor-pointer ${
-                        isSelected && leaderboardLimit === 50 ? 'text-black underline' : 'text-emerald-800 hover:underline'
-                      }`}
-                    >
-                      Top 50 &rarr;
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      </div>
 
       {/* ==================================================== */}
       {/* 5. TEAM RECORD BOOK: SEASON, GAME & FRANCHISE        */}
