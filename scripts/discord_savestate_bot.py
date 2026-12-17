@@ -196,9 +196,10 @@ W_LEAGUE_COACH_MAP: Dict[str, Dict[str, Any]] = {
 
 
 def load_season_configs() -> Dict[int, Dict[str, Any]]:
-    """Loads W-League (40 & 38) and O-League (39) JSON configs from lib/seasons/."""
+    """Loads W-League (40, 41 & 38) and O-League (39) JSON configs from lib/seasons/."""
     configs: Dict[int, Dict[str, Any]] = {}
     w_path = os.path.join(SEASONS_DIR, "w_season.json")
+    w19_path = os.path.join(SEASONS_DIR, "w19_season.json")
     o_path = os.path.join(SEASONS_DIR, "o_season.json")
 
     if os.path.isfile(w_path):
@@ -210,6 +211,10 @@ def load_season_configs() -> Dict[int, Dict[str, Any]]:
             w17_cfg["seasonName"] = "W League - Season 17 Playoffs (W17 / Season 38)"
             w17_cfg["leagueCode"] = "W17"
             configs[38] = w17_cfg
+
+    if os.path.isfile(w19_path):
+        with open(w19_path, "r", encoding="utf-8") as f:
+            configs[41] = json.load(f)
 
     if os.path.isfile(o_path):
         with open(o_path, "r", encoding="utf-8") as f:
@@ -232,7 +237,7 @@ def get_season_config(season_id: int) -> Dict[str, Any]:
         base_o["leagueCode"] = f"O{o_num:02d}"
         base_o["seasonName"] = f"Original 6 - Season {o_num} ({1926 + o_num})"
         return base_o
-    base_w = dict(SEASON_CONFIGS.get(40, {}))
+    base_w = dict(SEASON_CONFIGS.get(41, SEASON_CONFIGS.get(40, {})))
     w_num = (s_id - 22) if 40 <= s_id <= 53 else s_id
     base_w["seasonId"] = s_id
     base_w["leagueCode"] = get_league_code(s_id)
@@ -356,7 +361,7 @@ def parse_save_state_bytes(buffer: bytes, config: Optional[Dict[str, Any]] = Non
         raise ValueError(f"Invalid save state: file size too small ({len(buffer)} bytes, minimum 52KB expected).")
 
     if config is None:
-        config = get_season_config(40)
+        config = get_season_config(41)
 
     raw_team_codes = config.get("teamCodes", {})
     team_codes: Dict[int, str] = {int(k): str(v) for k, v in raw_team_codes.items()}
@@ -3490,9 +3495,6 @@ def resolve_active_league_season(is_orig6: bool, channel_name: str = "") -> int:
        with active unplayed schedule fixtures or active playoff series.
     """
     ch_low = (channel_name or "").lower()
-    yr_m = re.search(r"\b(19\d{2}|20\d{2})\b", ch_low)
-    if yr_m:
-        return resolve_season_id_from_year(int(yr_m.group(1)))
     wo_m = re.search(r"\b([wo])(\d{1,2})\b", ch_low)
     if wo_m:
         pref = wo_m.group(1).upper()
@@ -3503,7 +3505,7 @@ def resolve_active_league_season(is_orig6: bool, channel_name: str = "") -> int:
             return 22 + num
 
     candidate_ids = [39, 54, 55, 56, 57, 58] if is_orig6 else [40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53]
-    default_id = 39 if is_orig6 else 40
+    default_id = 54 if is_orig6 else 41
     id_list_str = ",".join(str(x) for x in candidate_ids)
     try:
         sched_rows = supabase.select(
@@ -3688,11 +3690,15 @@ def detect_context_from_discord(
         sid = resolve_active_league_season(True, ch_and_cat)
         return (sid, resolve_default_game_mode(sid, is_playoffs_hint, is_season_hint), allow_overwrite)
 
-    # 0C. Check for {year}-save-states channel naming convention (e.g. 2013-saves, 2014-save-states, 1927-save-states)
+    # 0C. Check for {year}-save-states channel naming convention (e.g. 2014-save-states, 1927-save-states)
+    # Note: #2013-saves is the permanent W-league saves channel, so resolve active W-league season (41 = W19) instead of locking to 40.
     ch_year_match = re.search(r"\b(19\d{2}|20\d{2})\b", ch_and_cat)
     if ch_year_match:
         yr = int(ch_year_match.group(1))
-        resolved_sid = resolve_season_id_from_year(yr)
+        if yr == 2013:
+            resolved_sid = resolve_active_league_season(False, "")
+        else:
+            resolved_sid = resolve_season_id_from_year(yr)
         return (resolved_sid, resolve_default_game_mode(resolved_sid, is_playoffs_hint, is_season_hint), allow_overwrite)
 
     # 1. Explicit league/season keywords

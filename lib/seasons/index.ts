@@ -1,5 +1,6 @@
 import { SeasonConfig, TeamPositionCount, isValidSeasonConfig, normalizeSeasonConfig } from './types';
 import wSeasonRaw from './w_season.json';
+import w19SeasonRaw from './w19_season.json';
 import oSeasonRaw from './o_season.json';
 
 export * from './types';
@@ -9,6 +10,7 @@ export * from './types';
 // ==========================================
 
 export const W_SEASON_CONFIG: SeasonConfig = normalizeSeasonConfig(wSeasonRaw, 40);
+export const W19_SEASON_CONFIG: SeasonConfig = normalizeSeasonConfig(w19SeasonRaw, 41);
 export const O_SEASON_CONFIG: SeasonConfig = normalizeSeasonConfig(oSeasonRaw, 39);
 
 // Season 38 (W17) derived from W-League (Available for Playoff Save States)
@@ -55,6 +57,7 @@ const registeredSeasonsMap = new Map<string, SeasonConfig>();
 
 // Register current active seasons only (W17 / Season 38 is complete)
 registeredSeasonsMap.set('40', W_SEASON_CONFIG);
+registeredSeasonsMap.set('41', W19_SEASON_CONFIG);
 registeredSeasonsMap.set('39', O_SEASON_CONFIG);
 
 /**
@@ -101,6 +104,7 @@ export function getAllSeasons(): SeasonConfig[] {
  */
 export const AVAILABLE_SEASONS: SeasonConfig[] = [
   W_SEASON_CONFIG,
+  W19_SEASON_CONFIG,
   O_SEASON_CONFIG
 ];
 
@@ -120,6 +124,15 @@ export function getSeasonConfig(seasonId: number | string): SeasonConfig {
   if (matched) return matched;
 
   // Fallback for Original 6 & W17 Playoffs
+  const numSId = Number(seasonId);
+  if (numSId === 39 || (numSId >= 54 && numSId <= 65)) {
+    const oNum = numSId === 39 ? 1 : (numSId - 52);
+    return { ...O_SEASON_CONFIG, seasonId: numSId, seasonName: `Original 6 - Season ${oNum} (${1926 + oNum})`, leagueCode: `O${String(oNum).padStart(2, '0')}` };
+  }
+  if (numSId >= 40 && numSId <= 53) {
+    const wNum = numSId - 22;
+    return { ...W_SEASON_CONFIG, seasonId: numSId, seasonName: `W League - Season ${wNum} (${1995 + wNum})`, leagueCode: `W${String(wNum).padStart(2, '0')}` };
+  }
   if (Number(seasonId) === 39) {
     return O_SEASON_CONFIG;
   }
@@ -158,7 +171,8 @@ export function parseTimeToDayFraction(timeStr: string): string {
 
 export function getLeagueCode(seasonId: number | string): string {
   const sId = Number(seasonId);
-  const map: Record<number, string> = {
+  const map: Record<number, string> = { 38: 'W17', 39: 'O01', 40: 'W18', 41: 'W19', 42: 'W20', 43: 'W21', 44: 'W22', 45: 'W23', 46: 'W24', 47: 'W25', 48: 'W26', 49: 'W27', 50: 'W28', 51: 'W29', 52: 'W30', 53: 'W31', 54: 'O02', 55: 'O03', 56: 'O04', 1: 'W01' }; if (map[sId]) return map[sId];
+  const _oldMap: Record<number, string> = {
     40: 'W18',
     39: 'O01',
     38: 'W17',

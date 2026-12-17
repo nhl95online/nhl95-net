@@ -10,7 +10,7 @@ function isSaveStateAttachment(att: { filename?: string; size?: number }): boole
   const fname = (att.filename || '').toLowerCase();
   if (SAVESTATE_EXT_REGEX.test(fname)) return true;
   const size = Number(att.size || 0);
-  if (size >= 52000 && size <= 260000) {
+  if (size >= 52000 && size <= 2000000) {
     const badExts = ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.mp4', '.mov', '.mp3', '.wav', '.pdf', '.txt', '.json', '.csv', '.zip'];
     if (!badExts.some(ext => fname.endsWith(ext))) {
       return true;
@@ -36,7 +36,7 @@ function detectDiscordContext(
     const yearMap: Record<number, number> = {
       1995: 1, 1996: 2, 1997: 3, 1998: 4, 1999: 6, 2000: 9, 2001: 11, 2002: 14,
       2003: 18, 2004: 22, 2005: 24, 2006: 28, 2007: 31, 2008: 33, 2009: 35, 2010: 37,
-      2011: 38, 2012: 38, 2013: 40, 2014: 41, 2015: 42, 2016: 43, 2017: 44, 2018: 45,
+      2011: 38, 2012: 38, 2013: 41, 2014: 41, 2015: 42, 2016: 43, 2017: 44, 2018: 45,
       2019: 46, 2020: 47, 2021: 48, 2022: 49, 2023: 50, 2024: 51, 2025: 52, 2026: 53,
       1927: 39, 1928: 54, 1929: 55, 1930: 56, 1931: 57, 1932: 58
     };
@@ -94,7 +94,7 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json().catch(() => ({}));
     const botToken = body.botToken || process.env.DISCORD_BOT_TOKEN || '';
-    const hoursBack = Number(body.hoursBack ?? 0.5);
+    const hoursBack = Number(body.hoursBack ?? 96);
     const targetChannelIds: string[] = Array.isArray(body.channelIds)
       ? body.channelIds.map(String)
       : (process.env.DISCORD_SAVESTATE_CHANNELS || '')
@@ -143,9 +143,9 @@ export async function POST(req: NextRequest) {
           if (chansRes.ok) {
             const chans = await chansRes.json();
             for (const ch of chans || []) {
-              // Type 0 = GUILD_TEXT (only scan save-state / test channels)
+              // Type 0 = GUILD_TEXT (only scan save-state channels, never boxscore or test channels)
               const cname = String(ch.name || '').toLowerCase();
-              if (ch.type === 0 && !cname.includes('boxscore') && (cname.includes('save') || cname.includes('test'))) {
+              if (ch.type === 0 && !cname.includes('boxscore') && !cname.includes('test') && cname.includes('save')) {
                 channelsToScan.push({ id: String(ch.id), name: String(ch.name || ch.id) });
               }
             }

@@ -167,10 +167,15 @@ function appendRawPlayerRows(sheet, rows) {
   // Column 8 (H = Name) is empty on template rows
   var startRow = findFirstEmptyRow(sheet, 8, 3);
   var values = rows.map(function (r) {
+    var isG = String(r.Pos || '').toUpperCase() === 'G';
     return [
       r.Playersem_ID, r.League, r.SubLeague, r.Season, r.Type, r.GameID, r.Team, r.Name,
-      r.Pos, r.G, r.A, r.PTS, r.SO, r.GA, r.SV, r.SH, r.CHK, r.PIM, r.PP, r.SH_PTS,
-      r.W, r.L, r.T, r.OTL, r.TOI
+      r.Pos, r.G, r.A, r.PTS, r.SO, r.GA, r.SV, r.SH,
+      isG ? r.W : r.CHK,
+      isG ? r.L : r.PIM,
+      isG ? r.T : r.PP,
+      isG ? r.OTL : r.SH_PTS,
+      r.TOI
     ];
   });
   sheet.getRange(startRow, 1, values.length, values[0].length).setValues(values);

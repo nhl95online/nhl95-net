@@ -1,0 +1,639 @@
+{
+  "seasonId": 41,
+  "seasonName": "W League - Season 19 (W19 / Season 41)",
+  "leagueCode": "W19",
+  "leagueType": "W",
+  "teamCodes": {
+    "0": "AUT",
+    "1": "BAR",
+    "2": "BAY",
+    "3": "BFC",
+    "4": "DHG",
+    "5": "GRH",
+    "6": "HAM",
+    "7": "HIG",
+    "8": "ING",
+    "9": "ITA",
+    "10": "KAR",
+    "11": "MHA",
+    "12": "MHT",
+    "13": "MGG",
+    "14": "NBK",
+    "15": "OCW",
+    "16": "PIT",
+    "17": "PRO",
+    "18": "RIC",
+    "19": "ROC",
+    "20": "SHS",
+    "21": "SVF",
+    "22": "SUM",
+    "23": "TAI",
+    "24": "TEG",
+    "25": "TBP",
+    "26": "VHV",
+    "27": "WDY",
+    "28": "ETI",
+    "29": "BKN",
+    "30": "SUN"
+  },
+  "defaultPositionCounts": {
+    "goalies": 2,
+    "forwards": 5,
+    "defensemen": 3
+  },
+  "teamPositionCounts": {
+    "AUT": {
+      "goalies": 2,
+      "forwards": 5,
+      "defensemen": 3
+    },
+    "BAR": {
+      "goalies": 2,
+      "forwards": 5,
+      "defensemen": 3
+    },
+    "BAY": {
+      "goalies": 2,
+      "forwards": 5,
+      "defensemen": 3
+    },
+    "BFC": {
+      "goalies": 2,
+      "forwards": 5,
+      "defensemen": 3
+    },
+    "DHG": {
+      "goalies": 2,
+      "forwards": 5,
+      "defensemen": 3
+    },
+    "GRH": {
+      "goalies": 2,
+      "forwards": 5,
+      "defensemen": 3
+    },
+    "HAM": {
+      "goalies": 2,
+      "forwards": 5,
+      "defensemen": 3
+    },
+    "HIG": {
+      "goalies": 2,
+      "forwards": 5,
+      "defensemen": 3
+    },
+    "ING": {
+      "goalies": 2,
+      "forwards": 5,
+      "defensemen": 3
+    },
+    "ITA": {
+      "goalies": 2,
+      "forwards": 5,
+      "defensemen": 3
+    },
+    "KAR": {
+      "goalies": 2,
+      "forwards": 5,
+      "defensemen": 3
+    },
+    "MHA": {
+      "goalies": 2,
+      "forwards": 5,
+      "defensemen": 3
+    },
+    "MHT": {
+      "goalies": 2,
+      "forwards": 5,
+      "defensemen": 3
+    },
+    "MGG": {
+      "goalies": 2,
+      "forwards": 5,
+      "defensemen": 3
+    },
+    "NBK": {
+      "goalies": 2,
+      "forwards": 5,
+      "defensemen": 3
+    },
+    "OCW": {
+      "goalies": 2,
+      "forwards": 5,
+      "defensemen": 3
+    },
+    "PIT": {
+      "goalies": 2,
+      "forwards": 5,
+      "defensemen": 3
+    },
+    "PRO": {
+      "goalies": 2,
+      "forwards": 5,
+      "defensemen": 3
+    },
+    "RIC": {
+      "goalies": 2,
+      "forwards": 5,
+      "defensemen": 3
+    },
+    "ROC": {
+      "goalies": 2,
+      "forwards": 5,
+      "defensemen": 3
+    },
+    "SHS": {
+      "goalies": 2,
+      "forwards": 5,
+      "defensemen": 3
+    },
+    "SVF": {
+      "goalies": 2,
+      "forwards": 5,
+      "defensemen": 3
+    },
+    "SUM": {
+      "goalies": 2,
+      "forwards": 5,
+      "defensemen": 3
+    },
+    "TAI": {
+      "goalies": 2,
+      "forwards": 5,
+      "defensemen": 3
+    },
+    "TEG": {
+      "goalies": 2,
+      "forwards": 5,
+      "defensemen": 3
+    },
+    "TBP": {
+      "goalies": 2,
+      "forwards": 5,
+      "defensemen": 3
+    },
+    "VHV": {
+      "goalies": 2,
+      "forwards": 5,
+      "defensemen": 3
+    },
+    "WDY": {
+      "goalies": 2,
+      "forwards": 5,
+      "defensemen": 3
+    },
+    "ETI": {
+      "goalies": 2,
+      "forwards": 5,
+      "defensemen": 3
+    },
+    "BKN": {
+      "goalies": 2,
+      "forwards": 5,
+      "defensemen": 3
+    },
+    "SUN": {
+      "goalies": 2,
+      "forwards": 5,
+      "defensemen": 3
+    }
+  },
+  "goalies": {
+    "AUT": [
+      "Carey Price",
+      "Evgeni Nabokov"
+    ],
+    "BAR": [
+      "Semyon Varlamov",
+      "Andrew Hammond"
+    ],
+    "BAY": [
+      "Cory Schneider",
+      "Jimmy Howard"
+    ],
+    "BFC": [
+      "Braden Holtby",
+      "Robin Lehner"
+    ],
+    "DHG": [
+      "Nikolai Khabibulin",
+      "Anders Lindback"
+    ],
+    "GRH": [
+      "Darcy Kuemper",
+      "Mike Smith"
+    ],
+    "HAM": [
+      "Tuukka Rask",
+      "Eddie Lack"
+    ],
+    "HIG": [
+      "Henrik Lundqvist",
+      "Dan Ellis"
+    ],
+    "ING": [
+      "Pekka Rinne",
+      "Scott Clemmensen"
+    ],
+    "ITA": [
+      "Sami Aittokallio",
+      "Ben Scrivens"
+    ],
+    "KAR": [
+      "Roberto Luongo",
+      "Jhonas Enroth"
+    ],
+    "MHA": [
+      "Cal Heeter",
+      "Steve Mason"
+    ],
+    "MHT": [
+      "Johan Hedberg",
+      "Carter Hutton"
+    ],
+    "MGG": [
+      "Kari Lehtonen",
+      "Cam Talbot"
+    ],
+    "NBK": [
+      "Jonathan Quick",
+      "Jake Allen"
+    ],
+    "OCW": [
+      "Marc-Andre Fleury",
+      "Brian Elliott"
+    ],
+    "PIT": [
+      "Martin Biron",
+      "Cam Ward"
+    ],
+    "PRO": [
+      "Devan Dubnyk",
+      "Chad Johnson"
+    ],
+    "RIC": [
+      "Ben Bishop",
+      "Jonathan Bernier"
+    ],
+    "ROC": [
+      "Ray Emery",
+      "Jacob Markstrom"
+    ],
+    "SHS": [
+      "Al Montoya",
+      "Antti Raanta"
+    ],
+    "SVF": [
+      "Martin Brodeur",
+      "Anton Khudobin"
+    ],
+    "SUM": [
+      "Corey Crawford",
+      "Ryan Miller"
+    ],
+    "TAI": [
+      "James Reimer",
+      "Craig Anderson"
+    ],
+    "TEG": [
+      "Sergei Bobrovsky",
+      "Peter Budaj"
+    ],
+    "TBP": [
+      "Jonas Hiller",
+      "Niklas Backstrom"
+    ],
+    "VHV": [
+      "Antti Niemi",
+      "Thomas Greiss"
+    ],
+    "WDY": [
+      "Jaroslav Halak",
+      "Cris Nilstorp"
+    ],
+    "ETI": [
+      "Richard Bachman",
+      "Petr Mrazek"
+    ],
+    "BKN": [
+      "Justin Peters",
+      "Martin Jones"
+    ],
+    "SUN": [
+      "Frederik Andersen",
+      "Viktor Fasth"
+    ]
+  },
+  "skaters": {
+    "AUT": [
+      "Joe Pavelski",
+      "Martin St. Louis",
+      "Ryan Johansen",
+      "Brad Richards",
+      "Wayne Simmonds",
+      "Mark Giordano",
+      "Dustin Byfuglien",
+      "Sergei Gonchar"
+    ],
+    "BAR": [
+      "Sean Monahan",
+      "Gabriel Landeskog",
+      "Filip Forsberg",
+      "Artem Anisimov",
+      "James Neal",
+      "Trevor Daley",
+      "Morgan Rielly",
+      "Dougie Hamilton"
+    ],
+    "BAY": [
+      "Vincent Lecavalier",
+      "Jonathan Toews",
+      "Mark Stone",
+      "Nikita Kucherov",
+      "Zach Parise",
+      "Brent Seabrook",
+      "Victor Hedman",
+      "Alex Goligoski"
+    ],
+    "BFC": [
+      "Vincent Trocheck",
+      "Olli Jokinen",
+      "Sidney Crosby",
+      "Tyler Seguin",
+      "Brandon Saad",
+      "Zdeno Chara",
+      "Kris Letang",
+      "Nick Leddy"
+    ],
+    "DHG": [
+      "Calle Jarnkrok",
+      "Alex Tanguay",
+      "Ondrej Palat",
+      "David Desharnais",
+      "Chris Kreider",
+      "Eric Brewer",
+      "Cory Sarich",
+      "Jake Muzzin"
+    ],
+    "GRH": [
+      "Paul Stastny",
+      "Jonathan Huberdeau",
+      "Brandon Sutter",
+      "Alexander Semin",
+      "Brandon Dubinsky",
+      "Christian Ehrhoff",
+      "Jack Johnson",
+      "Radko Gudas"
+    ],
+    "HAM": [
+      "Vladimir Tarasenko",
+      "Jaden Schwartz",
+      "Steve Gionta",
+      "David Backes",
+      "Tyler Johnson",
+      "Oliver Lauridsen",
+      "Johnny Boychuk",
+      "Anton Stralman"
+    ],
+    "HIG": [
+      "Corey Perry",
+      "Daniel Briere",
+      "Carl Hagelin",
+      "Jason Spezza",
+      "Johnny Gaudreau",
+      "Mike Green",
+      "Kimmo Timonen",
+      "Ryan Ellis"
+    ],
+    "ING": [
+      "Teemu Selanne",
+      "Patrick Kane",
+      "Dainius Zubrus",
+      "Jaromir Jagr",
+      "Jamie Langenbrunner",
+      "Drew Doughty",
+      "Rostislav Klesla",
+      "Erik Karlsson"
+    ],
+    "ITA": [
+      "Michael Grabner",
+      "Gustav Nyquist",
+      "Nathan MacKinnon",
+      "Evgeny Kuznetsov",
+      "Andrew Cogliano",
+      "Tyson Barrie",
+      "T.J. Brodie",
+      "Olli Maatta"
+    ],
+    "KAR": [
+      "Evgeni Malkin",
+      "Alex Ovechkin",
+      "Brendan Gallagher",
+      "Blake Wheeler",
+      "Nick Foligno",
+      "Oliver Ekman-Larsson",
+      "John Carlson",
+      "Brent Burns"
+    ],
+    "MHA": [
+      "Alexander Steen",
+      "Jordan Staal",
+      "Ryan Kesler",
+      "Mike Richards",
+      "Ryan Smyth",
+      "Roman Hamrlik",
+      "Cody Franson",
+      "Barret Jackman"
+    ],
+    "MHT": [
+      "Phil Kessel",
+      "Tomas Jurco",
+      "BJ Crombeen",
+      "Marian Gaborik",
+      "Jeff Skinner",
+      "Torey Krug",
+      "Christian Folin",
+      "Cam Fowler"
+    ],
+    "MGG": [
+      "Jarome Iginla",
+      "J.T. Miller",
+      "Mark Scheifele",
+      "Patrick Marleau",
+      "Ryan Getzlaf",
+      "Francois Beauchemin",
+      "Chris Phillips",
+      "P.K. Subban"
+    ],
+    "NBK": [
+      "Jordan Eberle",
+      "Tomas Hertl",
+      "Ray Whitney",
+      "Logan Couture",
+      "Claude Giroux",
+      "Duncan Keith",
+      "Ryan McDonagh",
+      "Roman Josi"
+    ],
+    "OCW": [
+      "John Tavares",
+      "T.J. Oshie",
+      "Alex Galchenyuk",
+      "David Krejci",
+      "Patrice Bergeron",
+      "Shea Weber",
+      "Alex Pietrangelo",
+      "Keith Yandle"
+    ],
+    "PIT": [
+      "Marian Hossa",
+      "Elias Lindholm",
+      "Brad Marchand",
+      "Ryan Callahan",
+      "Valeri Nichushkin",
+      "Jordan Leopold",
+      "Erik Johnson",
+      "Tomas Kaberle"
+    ],
+    "PRO": [
+      "Milan Hejduk",
+      "Chris Kunitz",
+      "Ruslan Fedotenko",
+      "Thomas Vanek",
+      "James Van Riemsdyk",
+      "Andrew Ference",
+      "Andy Greene",
+      "Hal Gill"
+    ],
+    "RIC": [
+      "Aleksander Barkov",
+      "Max Pacioretty",
+      "Jason Pominville",
+      "Joe Thornton",
+      "Kyle Okposo",
+      "Derek Morris",
+      "Andrei Markov",
+      "Ryan Suter"
+    ],
+    "ROC": [
+      "Ryan Nugent-Hopkins",
+      "Matt Nieto",
+      "Greg Campbell",
+      "Bobby Ryan",
+      "Valtteri Filppula",
+      "Tobias Enstrom",
+      "Brian Campbell",
+      "Sheldon Souray"
+    ],
+    "SHS": [
+      "Radim Vrbata",
+      "Michael Rupp",
+      "Jamie Benn",
+      "Eric Staal",
+      "Bryan Little",
+      "Marc-Edouard Vlasic",
+      "Seth Jones",
+      "Kevin Shattenkirk"
+    ],
+    "SVF": [
+      "Evander Kane",
+      "Shane Doan",
+      "Tyler Bozak",
+      "Brayden Schenn",
+      "Anze Kopitar",
+      "Jared Spurgeon",
+      "Zach Bogosian",
+      "Hampus Lindholm"
+    ],
+    "SUM": [
+      "Daniel Sedin",
+      "Henrik Sedin",
+      "Mats Zuccarello",
+      "Derek Stepan",
+      "Tyler Ennis",
+      "Niklas Kronwall",
+      "Ryan Murphy",
+      "Alec Martinez"
+    ],
+    "TAI": [
+      "Vaclav Prospal",
+      "Brock Nelson",
+      "Taylor Hall",
+      "Mike Fisher",
+      "Matt Duchene",
+      "Lubomir Visnovsky",
+      "Ryan Murray",
+      "James Wisniewski"
+    ],
+    "TEG": [
+      "Todd Bertuzzi",
+      "Mikael Granlund",
+      "Justin Williams",
+      "Nazem Kadri",
+      "Steven Stamkos",
+      "Brad Stuart",
+      "Matt Niskanen",
+      "Dion Phaneuf"
+    ],
+    "TBP": [
+      "Anders Lee",
+      "Ryan Strome",
+      "Milan Lucic",
+      "Jeff Carter",
+      "Patrik Elias",
+      "Jacob Trouba",
+      "Dan Girardi",
+      "Alexander Edler"
+    ],
+    "VHV": [
+      "Dustin Brown",
+      "David Perron",
+      "Ryan O'Reilly",
+      "Tom Wilson",
+      "Mikko Koivu",
+      "Andrej Sekera",
+      "Willie Mitchell",
+      "Mark Streit"
+    ],
+    "WDY": [
+      "Kyle Turris",
+      "Simon Gagne",
+      "Andrew Ladd",
+      "Jakub Voracek",
+      "Nicklas Backstrom",
+      "Matt Dumba",
+      "Grant Clitsome",
+      "Matt Carle"
+    ],
+    "ETI": [
+      "Boone Jenner",
+      "Frans Nielsen",
+      "Michal Handzus",
+      "Nick Bjugstad",
+      "Matt Kassian",
+      "Brooks Orpik",
+      "Bryce Salvador",
+      "Justin Faulk"
+    ],
+    "BKN": [
+      "Adam Henrique",
+      "David Jones",
+      "Mika Zibanejad",
+      "Patric Hornqvist",
+      "Mike Hoffman",
+      "Adrian Aucoin",
+      "Danny Dekeyser",
+      "Sami Vatanen"
+    ],
+    "SUN": [
+      "Matt Cullen",
+      "Dave Clarkson",
+      "Clarke MacArthur",
+      "Blake Comeau",
+      "Craig Smith",
+      "Rasmus Ristolainen",
+      "Mattias Ohlund",
+      "Brenden Dillon"
+    ]
+  }
+}

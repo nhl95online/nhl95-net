@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { Search, ChevronDown, ArrowUp, ArrowDown, Globe, Maximize2, Minimize2, List, Grid, Download } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 
-type SortField = 'seed' | 'wins' | 'losses' | 'ties' | 'pts' | 'gf' | 'ga' | 'gd' | 'otWins' | 'otLosses' | 'sos' | 'season_id';
+type SortField = 'seed' | 'wins' | 'losses' | 'ties' | 'pts' | 'gf' | 'ga' | 'gd' | 'otWins' | 'otLosses' | 'sos' | 'playoffProb' | 'season_id';
 type SortOrder = 'asc' | 'desc';
 
 const parseAtkSeconds = (raw: any): number => {
@@ -1286,6 +1286,14 @@ export default function StandingsPage() {
       return team.conference === currentTab || team.division === currentTab;
     })
     .sort((a: any, b: any) => {
+      if (sortField === 'playoffProb') {
+        const pA = playoffProbMap.get(Number(a.id ?? a.team_id)) ?? -1;
+        const pB = playoffProbMap.get(Number(b.id ?? b.team_id)) ?? -1;
+        if (pA !== pB) {
+          return sortOrder === 'asc' ? pA - pB : pB - pA;
+        }
+      }
+
       let valA = a[sortField];
       let valB = b[sortField];
 
@@ -1415,27 +1423,157 @@ export default function StandingsPage() {
     return eliminationValue <= 0 ? 0 : eliminationValue;
   };
 
+  // Monte Carlo Playoff Qualification Probability (%)
+  const playoffProbMap = useMemo(() => {
+    const map = new Map<number, number>();
+    if (isGlobalMode || activeCutoffCount <= 0 || rankedPool.length <= activeCutoffCount) {
+      return map;
+    }
+
+    const n = rankedPool.length;
+    const teamIds = rankedPool.map((t: any) => Number(t.id ?? t.team_id));
+    const idxById = new Map<number, number>();
+    teamIds.forEach((id: number, idx: number) => idxById.set(id, idx));
+
+    const basePts = rankedPool.map((t: any) => Number(t.pts) || 0);
+    const baseWins = rankedPool.map((t: any) => Number(t.wins) || 0);
+    const baseGd = rankedPool.map((t: any) => Number(t.gd) || 0);
+    // Bayesian-smoothed team strength (50% prior over 4 games)
+    const strengths = rankedPool.map((t: any) => {
+      const gp = Number(t.gp) || 0;
+      const pts = Number(t.pts) || 0;
+      return (pts + 4) / (gp * 2 + 8);
+    });
+
+    // Build deduplicated remaining matchups (i < j) plus any unpaired remaining games
+    const matchups: Array<[number, number, number]> = [];
+    const pairedCounts = new Array(n).fill(0);
+    rankedPool.forEach((t: any, i: number) => {
+      const tid = teamIds[i];
+      (t.remainingOpponents || []).forEach((opp: any) => {
+        const j = idxById.get(Number(opp.id));
+        const cnt = Number(opp.count) || 0;
+        if (j !== undefined && tid < Number(opp.id) && cnt > 0) {
+          matchups.push([i, j, cnt]);
+          pairedCounts[i] += cnt;
+          pairedCounts[j] += cnt;
+        }
+      });
+    });
+
+    const soloGames: Array<[number, number]> = [];
+    rankedPool.forEach((t: any, i: number) => {
+      const rem = Math.max(0, Number(t.remainingGames) || 0);
+      const extra = Math.max(0, rem - pairedCounts[i]);
+      if (extra > 0) soloGames.push([i, extra]);
+    });
+
+    // Deterministic seeded PRNG (Mulberry32) so values don't flicker across re-renders
+    let seed = 0x9e3779b9 ^ (n * 131 + activeCutoffCount * 17);
+    const rand = () => {
+      seed = (seed + 0x6d2b79f5) | 0;
+      let z = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      z = (z + Math.imul(z ^ (z >>> 7), 61 | z)) ^ z;
+      return ((z ^ (z >>> 14)) >>> 0) / 4294967296;
+    };
+
+    const SIMS = 1000;
+    const madeCount = new Array(n).fill(0);
+    const simPts = new Array(n);
+    const simWins = new Array(n);
+    const order = Array.from({ length: n }, (_, i) => i);
+
+    for (let s = 0; s < SIMS; s++) {
+      for (let i = 0; i < n; i++) {
+        simPts[i] = basePts[i];
+        simWins[i] = baseWins[i];
+      }
+
+      for (let m = 0; m < matchups.length; m++) {
+        const [i, j, cnt] = matchups[m];
+        const sA = strengths[i];
+        const sB = strengths[j];
+        const pA = (sA * (1 - sB)) / (sA * (1 - sB) + sB * (1 - sA));
+        for (let g = 0; g < cnt; g++) {
+          const r = rand();
+          if (r < 0.08) {
+            simPts[i] += 1;
+            simPts[j] += 1;
+          } else if (r < 0.08 + 0.92 * pA) {
+            simPts[i] += 2;
+            simWins[i] += 1;
+          } else {
+            simPts[j] += 2;
+            simWins[j] += 1;
+          }
+        }
+      }
+
+      for (let k = 0; k < soloGames.length; k++) {
+        const [i, cnt] = soloGames[k];
+        const sA = strengths[i];
+        for (let g = 0; g < cnt; g++) {
+          const r = rand();
+          if (r < 0.08) {
+            simPts[i] += 1;
+          } else if (r < 0.08 + 0.92 * sA) {
+            simPts[i] += 2;
+            simWins[i] += 1;
+          }
+        }
+      }
+
+      order.sort((a, b) =>
+        simPts[b] - simPts[a] || simWins[b] - simWins[a] || baseGd[b] - baseGd[a]
+      );
+      for (let rank = 0; rank < activeCutoffCount; rank++) {
+        madeCount[order[rank]] += 1;
+      }
+    }
+
+    rankedPool.forEach((t: any, i: number) => {
+      const mNum = getMagicNumber(t, i);
+      const eNum = getEliminationNumber(t, i);
+      let pct: number;
+      if (t.clinch || mNum === 0) {
+        pct = 100;
+      } else if (eNum === 0) {
+        pct = 0;
+      } else {
+        pct = Math.round((madeCount[i] / SIMS) * 1000) / 10;
+        pct = Math.max(0.1, Math.min(99.9, pct));
+      }
+      map.set(teamIds[i], pct);
+    });
+
+    return map;
+  }, [isGlobalMode, activeCutoffCount, rankedPool, gamesPerTeam, seasons]);
+
   const downloadCSV = () => {
     if (processedStandings.length === 0) return;
 
     const headers = [
-      "Scope Context", "Seed ID", "Club Name", "Abbr", "Clinch Status", "Magic Number", "Elimination Number",
-      "GP", "W", "L", "T", "PTS", "GF", "GA", "+/-", "Home", "Away", "OTW", "OTL", "Streak", "L10", "SoS", "Left To Play"
+      "Scope Context", "Seed ID", "Club Name", "Abbr", "Clinch Status", "Magic Number", "Elimination Number", "Playoff %",
+      "GP", "W", "L", "T", "OTL", "PTS", "GF", "GA", "+/-", "Home", "Away", "OTW", "Streak", "L10", "SoS", "Left To Play"
     ];
 
-    const rows = processedStandings.map((t: any, idx: number) => [
-      isGlobalMode ? t.season_display_name : `Season ID ${t.season_id}`,
-      t.seed || "-",
-      `"${t.name}"`,
-      t.abbr,
-      t.clinch || (getMagicNumber(t, idx) === 0 ? "x" : "-"),
-      getMagicNumber(t, idx) ?? "-",
-      getEliminationNumber(t, idx) ?? "-",
-      t.gp, t.wins, t.losses, t.ties, t.pts, t.gf, t.ga, t.gd,
-      t.homeRecord, t.awayRecord, t.otWins, t.otLosses, t.streak, t.l10,
-      t.sos ? `${(t.sos * 100).toFixed(1)}%` : "-",
-      `"${(t.remainingOpponents || []).map((o: any) => `${o.abbr} x${o.count}`).join(', ') || '0 Left'}"`
-    ]);
+    const rows = processedStandings.map((t: any, idx: number) => {
+      const poProb = playoffProbMap.get(Number(t.id ?? t.team_id));
+      return [
+        isGlobalMode ? t.season_display_name : `Season ID ${t.season_id}`,
+        t.seed || "-",
+        `"${t.name}"`,
+        t.abbr,
+        t.clinch || (getMagicNumber(t, idx) === 0 ? "x" : "-"),
+        getMagicNumber(t, idx) ?? "-",
+        getEliminationNumber(t, idx) ?? "-",
+        poProb !== undefined ? `${poProb.toFixed(1)}%` : "-",
+        t.gp, t.wins, t.losses, t.ties, t.otLosses, t.pts, t.gf, t.ga, t.gd,
+        t.homeRecord, t.awayRecord, t.otWins, t.streak, t.l10,
+        t.sos ? `${(t.sos * 100).toFixed(1)}%` : "-",
+        `"${(t.remainingOpponents || []).map((o: any) => `${o.abbr} x${o.count}`).join(', ') || '0 Left'}"`
+      ];
+    });
 
     const csvContent = "data:text/csv;charset=utf-8,"
       + [headers.join(","), ...rows.map(e => e.join(","))].join("\n");
@@ -1524,7 +1662,7 @@ export default function StandingsPage() {
   }, [rankedPool, processedStandings, isGlobalMode, activeCutoffCount, selectedLeagueId, gamesPerTeam]);
 
   const hasGroups = availableConferences.length > 0 || availableDivisions.length > 0;
-  const colSpanCount = 20;
+  const colSpanCount = 21;
 
   return (
     <div className="min-h-screen bg-[#f4f1ea] text-black font-serif overflow-x-hidden">
@@ -1780,6 +1918,9 @@ export default function StandingsPage() {
                   <th className="w-[45px] sm:w-[55px] text-center font-sans font-black tracking-wider text-[9px] text-red-700 select-none py-2 px-1" title="Elimination Number: Points before mathematical elimination">
                     E #
                   </th>
+                  <th onClick={() => handleSort('playoffProb')} className="w-[55px] sm:w-[65px] text-center font-sans font-black tracking-wider text-[9px] text-sky-800 cursor-pointer hover:bg-black/[0.03] transition-colors select-none py-2 px-1" title="Playoff Qualification Probability (Monte Carlo simulation of remaining schedule)">
+                    PO % {renderSortIcon('playoffProb')}
+                  </th>
 
                   <th className="text-center w-[45px] sm:w-[50px] text-black/40 py-2 px-1">GP</th>
                   <th onClick={() => handleSort('wins')} className="text-center w-[50px] sm:w-[55px] cursor-pointer hover:bg-black/[0.03] transition-colors py-2 px-1">
@@ -1790,6 +1931,9 @@ export default function StandingsPage() {
                   </th>
                   <th onClick={() => handleSort('ties')} className="text-center w-[50px] sm:w-[55px] cursor-pointer hover:bg-black/[0.03] transition-colors py-2 px-1">
                     T {renderSortIcon('ties')}
+                  </th>
+                  <th onClick={() => handleSort('otLosses')} className="text-center w-[55px] sm:w-[65px] text-rose-700 bg-rose-50/30 cursor-pointer hover:bg-rose-50/50 transition-colors py-2 px-1">
+                    OTL {renderSortIcon('otLosses')}
                   </th>
                   <th onClick={() => handleSort('pts')} className="text-center w-[60px] sm:w-[70px] font-black bg-black/[0.03] cursor-pointer hover:bg-black/[0.06] transition-colors py-2 px-1">
                     PTS {renderSortIcon('pts')}
@@ -1807,9 +1951,6 @@ export default function StandingsPage() {
                   <th className="text-center w-[75px] sm:w-[90px] py-2 px-1">AWAY</th>
                   <th onClick={() => handleSort('otWins')} className="text-center w-[55px] sm:w-[65px] text-emerald-700 bg-emerald-50/30 cursor-pointer hover:bg-emerald-50/50 transition-colors py-2 px-1">
                     OTW {renderSortIcon('otWins')}
-                  </th>
-                  <th onClick={() => handleSort('otLosses')} className="text-center w-[55px] sm:w-[65px] text-rose-700 bg-rose-50/30 cursor-pointer hover:bg-rose-50/50 transition-colors py-2 px-1">
-                    OTL {renderSortIcon('otLosses')}
                   </th>
                   <th className="text-center w-[55px] sm:w-[65px] py-2 px-1">STRK</th>
                   <th className="text-center w-[70px] sm:w-[80px] py-2 px-1">L10</th>
@@ -1948,10 +2089,39 @@ export default function StandingsPage() {
                           )}
                         </td>
 
+                        {/* Playoff Probability (%) Cell */}
+                        {(() => {
+                          const poProb = playoffProbMap.get(Number(team.id ?? team.team_id));
+                          return (
+                            <td className="text-center font-mono select-none py-1 px-1 align-middle">
+                              {poProb !== undefined ? (
+                                <span
+                                  className={`inline-block font-mono text-[10px] px-1.5 py-0.5 rounded-xs font-black border ${
+                                    poProb >= 99.95
+                                      ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                                      : poProb >= 75
+                                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200/60'
+                                      : poProb >= 40
+                                      ? 'bg-amber-50 text-amber-700 border-amber-200/60'
+                                      : poProb > 0
+                                      ? 'bg-rose-50 text-rose-700 border-rose-200/60'
+                                      : 'bg-red-100 text-red-700 border-red-200'
+                                  }`}
+                                >
+                                  {poProb === 100 || poProb === 0 ? `${poProb}%` : `${poProb.toFixed(1)}%`}
+                                </span>
+                              ) : (
+                                <span className="text-gray-300 font-normal font-mono">-</span>
+                              )}
+                            </td>
+                          );
+                        })()}
+
                         <td className="text-center font-mono text-gray-600 py-1 px-1 align-middle">{team.gp}</td>
                         <td className="text-center font-mono text-emerald-700 font-black py-1 px-1 align-middle">{team.wins}</td>
                         <td className="text-center font-mono text-rose-600 py-1 px-1 align-middle">{team.losses}</td>
                         <td className="text-center font-mono text-gray-500 py-1 px-1 align-middle">{team.ties}</td>
+                        <td className="text-center font-mono text-rose-600 bg-rose-50/10 font-bold py-1 px-1 align-middle">{team.otLosses}</td>
                         <td className="text-center font-mono font-black text-black bg-black/[0.02] py-1 px-1 text-[13px] align-middle">
                           {team.pts}
                         </td>
@@ -1963,7 +2133,6 @@ export default function StandingsPage() {
                         <td className="text-center font-mono text-gray-500 font-normal py-1 px-1 align-middle">{team.homeRecord}</td>
                         <td className="text-center font-mono text-gray-500 font-normal py-1 px-1 align-middle">{team.awayRecord}</td>
                         <td className="text-center font-mono text-emerald-700 bg-emerald-50/10 font-bold py-1 px-1 align-middle">{team.otWins}</td>
-                        <td className="text-center font-mono text-rose-600 bg-rose-50/10 font-bold py-1 px-1 align-middle">{team.otLosses}</td>
                         <td className={`text-center font-mono font-black py-1 px-1 align-middle ${team.streak?.startsWith('W') ? 'text-emerald-600' : team.streak?.startsWith('OTL') ? 'text-amber-600' : team.streak?.startsWith('L') ? 'text-rose-600' : 'text-gray-400'}`}>{team.streak}</td>
                         <td className="text-center font-mono text-gray-400 font-normal py-1 px-1 align-middle">{team.l10}</td>
 
@@ -2097,6 +2266,7 @@ export default function StandingsPage() {
               <p><strong>STRK</strong> Active Hot/Cold Streak</p> <p><strong>L10</strong> Record Over Past 10 Matchups</p>
               <p><strong>M #</strong> Magic Number (Points to clinch playoff spot)</p>
               <p><strong>E #</strong> Elimination Number (Points before mathematical lockout)</p>
+              <p><strong>PO %</strong> Playoff Qualification Probability</p>
               <p><strong>SoS / Left</strong> Opponent PTS% & Remaining Matchups</p>
               <p><strong>Hover Club</strong> 19-Stat Season Rankings Card</p>
             </div>
