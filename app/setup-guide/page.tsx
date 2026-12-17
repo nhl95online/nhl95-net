@@ -18,6 +18,7 @@ import {
 
 export default function SetupGuidePage() {
   const [copiedText, setCopiedText] = useState<string | null>(null);
+  const [padMode, setPadMode] = useState<'6btn' | '3btn'>('6btn');
 
   const copyToClipboard = (text: string, id: string) => {
     navigator.clipboard.writeText(text);
@@ -168,11 +169,34 @@ export default function SetupGuidePage() {
             </div>
 
             <div className="border-l-4 border-amber-500 pl-3 space-y-2">
-              <span className="font-mono text-[10px] font-black text-amber-700 uppercase tracking-widest">
-                Step 3 &bull; 6-Button Bindings
-              </span>
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="font-mono text-[10px] font-black text-amber-700 uppercase tracking-widest">
+                  Step 3 &bull; Controller Bindings
+                </span>
+                <div className="inline-flex border border-black font-mono text-[10px] font-black uppercase">
+                  <button
+                    type="button"
+                    onClick={() => setPadMode('6btn')}
+                    className={`px-2 py-0.5 cursor-pointer transition ${
+                      padMode === '6btn' ? 'bg-black text-amber-400' : 'bg-white text-black hover:bg-neutral-100'
+                    }`}
+                  >
+                    6-Button
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPadMode('3btn')}
+                    className={`px-2 py-0.5 border-l border-black cursor-pointer transition ${
+                      padMode === '3btn' ? 'bg-black text-amber-400' : 'bg-white text-black hover:bg-neutral-100'
+                    }`}
+                  >
+                    3-Button
+                  </button>
+                </div>
+              </div>
               <p className="font-sans text-[11px] text-slate-700">
-                Set Port 1 device type to <strong>6-Button Genesis Pad</strong>:
+                Set Port 1 device type to{' '}
+                <strong>{padMode === '6btn' ? '6-Button Genesis Pad' : '3-Button Genesis Pad'}</strong>:
               </p>
               <table className="w-full text-[11px] font-sans border border-black text-left">
                 <thead className="bg-black text-white uppercase font-mono text-[10px]">
@@ -198,11 +222,13 @@ export default function SetupGuidePage() {
                     <td className="p-1.5 font-bold">Speed Burst / Line</td>
                     <td className="p-1.5 font-mono">B / Circle</td>
                   </tr>
-                  <tr className="bg-amber-50">
-                    <td className="p-1.5 font-mono font-black text-amber-800">Y</td>
-                    <td className="p-1.5 font-black text-amber-900">Manual Goalie</td>
-                    <td className="p-1.5 font-mono">Y / Triangle</td>
-                  </tr>
+                  {padMode === '6btn' && (
+                    <tr className="bg-amber-50">
+                      <td className="p-1.5 font-mono font-black text-amber-800">Y</td>
+                      <td className="p-1.5 font-black text-amber-900">Manual Goalie</td>
+                      <td className="p-1.5 font-mono">Y / Triangle</td>
+                    </tr>
+                  )}
                   <tr>
                     <td className="p-1.5 font-mono font-bold">Start</td>
                     <td className="p-1.5">Pause / Menu</td>
@@ -210,6 +236,11 @@ export default function SetupGuidePage() {
                   </tr>
                 </tbody>
               </table>
+              {padMode === '3btn' && (
+                <p className="font-sans text-[10px] text-slate-600 italic">
+                  3-Button mode uses B, C, A, and Start (no dedicated Y Manual Goalie button).
+                </p>
+              )}
             </div>
 
             <div className="border-l-4 border-amber-500 pl-3 space-y-1">
