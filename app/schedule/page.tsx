@@ -212,7 +212,7 @@ export default function SchedulePage() {
   const [schedule, setSchedule] = useState<any[]>([]);
   const [teams, setTeams] = useState<any[]>([]);
   const [selectedTeamFilter, setSelectedTeamFilter] = useState<string>('ALL');
-  const [statusFilter, setStatusFilter] = useState<'ALL' | 'PLAYED' | 'REMAINING'>('ALL');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'PLAYED' | 'REMAINING'>('PLAYED');
   const [searchQuery, setSearchQuery] = useState<string>('');
   
   // Selected Game & Details
@@ -708,7 +708,7 @@ export default function SchedulePage() {
 
   // 4. Filter Schedule List based on Team, Status, and Search Query
   const filteredSchedule = useMemo(() => {
-    return schedule.filter((g: any) => {
+    const list = schedule.filter((g: any) => {
       // Team Filter
       if (selectedTeamFilter !== 'ALL') {
         const teamIdNum = Number(selectedTeamFilter);
@@ -734,6 +734,11 @@ export default function SchedulePage() {
 
       return true;
     });
+
+    if (statusFilter === 'PLAYED') {
+      return [...list].sort((a, b) => Number(b.game_id) - Number(a.game_id));
+    }
+    return list;
   }, [schedule, selectedTeamFilter, statusFilter, searchQuery]);
 
   // Counts for tabs
@@ -1042,7 +1047,7 @@ export default function SchedulePage() {
               }`}
             >
               <CheckCircle2 className="w-3.5 h-3.5" />
-              Final / Played ({scheduleCounts.played})
+              Recent / Played ({scheduleCounts.played})
             </button>
             <button
               onClick={() => setStatusFilter('REMAINING')}

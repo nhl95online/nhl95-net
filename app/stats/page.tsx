@@ -1805,7 +1805,7 @@ export default function NewspaperPage() {
       )}
 
       {activeTab === 'Home' && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
           <StatCard
             title={statsMode === 'playoffs' ? 'Playoff Skaters' : 'Skaters'}
             data={getFilteredData('skaters', filteredData)}

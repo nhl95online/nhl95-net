@@ -1198,7 +1198,7 @@ export default function TeamStatsPage() {
         <>
           {/* HOME TAB: 4 LEAGUE LEADER CARDS */}
           {activeTab === 'Home' && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
               {/* Card 1: Standings & Record Leaders */}
               <TeamStatCard
                 title="Standings & Record Leaders"
