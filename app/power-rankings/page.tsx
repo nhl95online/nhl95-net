@@ -1133,7 +1133,13 @@ export default function PowerRankingsPage() {
 
                         {/* Movement vs Official Standings Seed */}
                         <span
-                          className="inline-flex items-center gap-0.5 text-[11px] font-bold px-1.5 py-0.5 rounded-xs bg-zinc-800 text-zinc-200 border border-zinc-700"
+                          className={`inline-flex items-center gap-0.5 text-[11px] font-black px-1.5 py-0.5 rounded-xs border ${
+                            team.rankDelta > 0
+                              ? 'bg-emerald-950 text-emerald-400 border-emerald-600/60'
+                              : team.rankDelta < 0
+                              ? 'bg-red-950 text-red-400 border-red-600/60'
+                              : 'bg-zinc-800 text-zinc-300 border-zinc-700'
+                          }`}
                           title={`Standings Seed: #${team.standingsSeed}`}
                         >
                           {team.rankDelta > 0 ? (
@@ -1181,15 +1187,19 @@ export default function PowerRankingsPage() {
                           SEED #{team.standingsSeed}
                         </span>
                         {team.isPlayoffTeam && (
-                          <span className="inline-flex items-center gap-1 bg-zinc-800 text-zinc-200 border border-zinc-700 text-[10px] font-bold uppercase px-2 py-0.5">
-                            <ShieldCheck className="w-3 h-3" />
+                          <span className="inline-flex items-center gap-1 bg-emerald-950 text-emerald-300 border border-emerald-600/60 text-[10px] font-bold uppercase px-2 py-0.5">
+                            <ShieldCheck className="w-3 h-3 text-emerald-400" />
                             PLAYOFF BOOST
                           </span>
                         )}
-                        <span className="text-[10px] font-bold uppercase px-2 py-0.5 bg-zinc-800 text-zinc-200 border border-zinc-700">
+                        <span
+                          className={`text-[10px] font-bold uppercase px-2 py-0.5 border ${getTierBadgeStyle(
+                            team.tier
+                          )}`}
+                        >
                           {team.tier}
                         </span>
-                        <span className="bg-zinc-800 border border-zinc-700 text-white text-[11px] font-black px-2 py-0.5">
+                        <span className="bg-zinc-800 border border-amber-500/50 text-amber-300 text-[11px] font-black px-2 py-0.5">
                           PWR: {team.powerScore.toFixed(1)}
                         </span>
                       </div>
