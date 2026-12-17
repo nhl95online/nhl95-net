@@ -1122,34 +1122,18 @@ export default function PowerRankingsPage() {
                   )}
 
                   <article
-                    className={`border border-black/20 bg-[#fdfaf3] shadow-xs transition hover:shadow-sm ${
-                      isTop3 ? 'ring-2 ring-amber-500/60' : ''
-                    }`}
+                    className="border border-black/20 bg-[#fdfaf5] shadow-xs transition hover:shadow-sm"
                   >
                     {/* Top Bar of Card */}
-                    <div className="bg-black text-white px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 font-sans">
+                    <div className="bg-zinc-900 text-white px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 font-sans">
                       <div className="flex items-center gap-2.5 sm:gap-3">
-                        <span
-                          className={`inline-flex items-center justify-center min-w-[36px] h-8 px-2 font-black text-base sm:text-lg border ${
-                            team.powerRank === 1
-                              ? 'bg-amber-400 text-black border-amber-300'
-                              : team.powerRank <= 3
-                              ? 'bg-zinc-200 text-black border-white'
-                              : 'bg-zinc-900 text-white border-zinc-700'
-                          }`}
-                        >
+                        <span className="inline-flex items-center justify-center min-w-[34px] h-7 px-2 font-black text-sm sm:text-base bg-zinc-800 text-white border border-zinc-700">
                           #{team.powerRank}
                         </span>
 
                         {/* Movement vs Official Standings Seed */}
                         <span
-                          className={`inline-flex items-center gap-0.5 text-[11px] font-black px-1.5 py-0.5 rounded-xs ${
-                            team.rankDelta > 0
-                              ? 'bg-emerald-950 text-emerald-400 border border-emerald-600/60'
-                              : team.rankDelta < 0
-                              ? 'bg-red-950 text-red-400 border border-red-600/60'
-                              : 'bg-zinc-800 text-zinc-400 border border-zinc-700'
-                          }`}
+                          className="inline-flex items-center gap-0.5 text-[11px] font-bold px-1.5 py-0.5 rounded-xs bg-zinc-800 text-zinc-200 border border-zinc-700"
                           title={`Standings Seed: #${team.standingsSeed}`}
                         >
                           {team.rankDelta > 0 ? (
@@ -1172,7 +1156,7 @@ export default function PowerRankingsPage() {
                           <img
                             src={team.logo_url}
                             alt={team.name}
-                            className="w-7 h-7 object-contain bg-white/10 rounded-xs p-0.5 border border-white/20"
+                            className="w-7 h-7 object-contain bg-white/10 rounded-xs p-0.5 border border-zinc-700"
                             onError={(e) => {
                               e.currentTarget.style.display = 'none';
                             }}
@@ -1182,69 +1166,57 @@ export default function PowerRankingsPage() {
                         <div className="flex items-center gap-2 flex-wrap">
                           <Link
                             href={`/team/${team.team_id}?season=${encodeURIComponent(String(selectedLeagueId))}`}
-                            className="font-black text-sm sm:text-base uppercase tracking-wider hover:text-amber-400 transition"
+                            className="font-black text-sm sm:text-base uppercase tracking-wider text-white hover:underline transition"
                           >
                             {team.name}
                           </Link>
-                          <span className="text-[11px] text-amber-400 font-bold uppercase">
+                          <span className="text-[11px] text-zinc-300 font-bold uppercase">
                             • COACH: {team.coach_name}
                           </span>
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="bg-zinc-800 border border-zinc-600 text-white text-[10px] font-black uppercase px-2 py-0.5">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="bg-zinc-800 border border-zinc-700 text-zinc-200 text-[10px] font-bold uppercase px-2 py-0.5">
                           SEED #{team.standingsSeed}
                         </span>
                         {team.isPlayoffTeam && (
-                          <span className="inline-flex items-center gap-1 bg-emerald-950 text-emerald-300 border border-emerald-500/60 text-[10px] font-black uppercase px-2 py-0.5">
-                            <ShieldCheck className="w-3 h-3 text-emerald-400" />
+                          <span className="inline-flex items-center gap-1 bg-zinc-800 text-zinc-200 border border-zinc-700 text-[10px] font-bold uppercase px-2 py-0.5">
+                            <ShieldCheck className="w-3 h-3" />
                             PLAYOFF BOOST
                           </span>
                         )}
-                        <span
-                          className={`text-[10px] font-black uppercase px-2 py-0.5 border ${getTierBadgeStyle(
-                            team.tier
-                          )}`}
-                        >
+                        <span className="text-[10px] font-bold uppercase px-2 py-0.5 bg-zinc-800 text-zinc-200 border border-zinc-700">
                           {team.tier}
                         </span>
-                        <span className="bg-zinc-900 border border-zinc-700 text-amber-300 text-[11px] font-black px-2 py-0.5">
+                        <span className="bg-zinc-800 border border-zinc-700 text-white text-[11px] font-black px-2 py-0.5">
                           PWR: {team.powerScore.toFixed(1)}
                         </span>
                       </div>
                     </div>
 
-                    {/* Compact Stats Body (No Duplicate Team Details or Summary) */}
+                    {/* Compact Stats Body (Unified Neutral Color) */}
                     <div className="px-3 sm:px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 font-sans">
                       <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5 flex-1 text-center">
                         <div className="bg-white border border-black/15 px-2 py-1">
                           <div className="text-[9px] font-bold uppercase text-neutral-500">REC</div>
-                          <div className="text-xs font-black">
+                          <div className="text-xs font-black text-black">
                             {team.wins}-{team.losses}-{team.ties}
                           </div>
                         </div>
                         <div className="bg-white border border-black/15 px-2 py-1">
                           <div className="text-[9px] font-bold uppercase text-neutral-500">PTS</div>
-                          <div className="text-xs font-black text-amber-900">{team.pts}</div>
+                          <div className="text-xs font-black text-black">{team.pts}</div>
                         </div>
                         <div className="bg-white border border-black/15 px-2 py-1">
                           <div className="text-[9px] font-bold uppercase text-neutral-500">DIFF</div>
-                          <div
-                            className={`text-xs font-black ${
-                              team.gd > 0
-                                ? 'text-emerald-700'
-                                : team.gd < 0
-                                ? 'text-red-700'
-                                : 'text-neutral-700'
-                            }`}
-                          >
+                          <div className="text-xs font-black text-black">
                             {team.gd > 0 ? `+${team.gd}` : team.gd}
                           </div>
                         </div>
                         <div className="bg-white border border-black/15 px-2 py-1">
                           <div className="text-[9px] font-bold uppercase text-neutral-500">GF / GA</div>
-                          <div className="text-[11px] font-black">
+                          <div className="text-[11px] font-black text-black">
                             {team.gf}-{team.ga}{' '}
                             <span className="text-[9px] font-bold text-neutral-500">
                               ({team.gp > 0 ? (team.gf / team.gp).toFixed(1) : '0.0'}/{team.gp > 0 ? (team.ga / team.gp).toFixed(1) : '0.0'})
@@ -1253,7 +1225,7 @@ export default function PowerRankingsPage() {
                         </div>
                         <div className="bg-white border border-black/15 px-2 py-1 col-span-2 sm:col-span-1">
                           <div className="text-[9px] font-bold uppercase text-neutral-500">STRK / L10</div>
-                          <div className="text-[11px] font-black">
+                          <div className="text-[11px] font-black text-black">
                             {team.streak} <span className="text-neutral-500">({team.l10})</span>
                           </div>
                         </div>
