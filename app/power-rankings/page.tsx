@@ -34,15 +34,14 @@ function hashSeed(input: string): number {
 }
 
 /**
- * Computes the Monday Morning (8:00 AM ET) edition anchor date and next Monday update timestamp.
+ * Computes the 48-Hour (Every 2nd Day, 8:00 AM ET) edition anchor date and next update timestamp.
  */
-function getMondayEditionInfo(now = new Date()) {
+function getBiDailyEditionInfo(now = new Date()) {
   const etParts = new Intl.DateTimeFormat('en-US', {
     timeZone: 'America/New_York',
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
-    weekday: 'short',
     hour: '2-digit',
     minute: '2-digit',
     hour12: false,
@@ -57,29 +56,21 @@ function getMondayEditionInfo(now = new Date()) {
   const month = parseInt(partMap.month || '1', 10);
   const day = parseInt(partMap.day || '1', 10);
   const hour = parseInt(partMap.hour || '0', 10);
-  const weekdayStr = partMap.weekday || 'Mon';
 
-  const dayIndexMap: Record<string, number> = {
-    Sun: 0,
-    Mon: 1,
-    Tue: 2,
-    Wed: 3,
-    Thu: 4,
-    Fri: 5,
-    Sat: 6,
-  };
-  const dow = dayIndexMap[weekdayStr] ?? 1;
+  const todayUtcMs = Date.UTC(year, month - 1, day, 12, 0, 0);
+  const anchorUtcMs = Date.UTC(2026, 0, 1, 12, 0, 0);
+  const dayOffset = Math.floor((todayUtcMs - anchorUtcMs) / 86400000);
 
-  let daysSinceMonday = (dow + 6) % 7;
-  if (dow === 1 && hour < 8) {
-    daysSinceMonday = 7;
+  let daysSinceUpdate = ((dayOffset % 2) + 2) % 2;
+  if (daysSinceUpdate === 0 && hour < 8) {
+    daysSinceUpdate = 2;
   }
 
-  const editionDate = new Date(Date.UTC(year, month - 1, day, 12, 0, 0));
-  editionDate.setUTCDate(editionDate.getUTCDate() - daysSinceMonday);
+  const editionDate = new Date(todayUtcMs);
+  editionDate.setUTCDate(editionDate.getUTCDate() - daysSinceUpdate);
 
-  const nextMondayDate = new Date(editionDate.getTime());
-  nextMondayDate.setUTCDate(nextMondayDate.getUTCDate() + 7);
+  const nextEditionDate = new Date(editionDate.getTime());
+  nextEditionDate.setUTCDate(nextEditionDate.getUTCDate() + 2);
 
   const editionKey = editionDate.toISOString().slice(0, 10);
   const editionDisplay = editionDate.toLocaleDateString('en-US', {
@@ -88,7 +79,8 @@ function getMondayEditionInfo(now = new Date()) {
     year: 'numeric',
     timeZone: 'UTC',
   });
-  const nextEditionDisplay = nextMondayDate.toLocaleDateString('en-US', {
+  const nextEditionDisplay = nextEditionDate.toLocaleDateString('en-US', {
+    weekday: 'short',
     month: 'short',
     day: 'numeric',
     timeZone: 'UTC',
@@ -320,7 +312,7 @@ export default function PowerRankingsPage() {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [playoffCutoffCount, setPlayoffCutoffCount] = useState<number>(16);
 
-  const editionInfo = useMemo(() => getMondayEditionInfo(new Date()), []);
+  const editionInfo = useMemo(() => getBiDailyEditionInfo(new Date()), []);
 
   useEffect(() => {
     const fetchActiveSeasons = async () => {
@@ -1014,10 +1006,10 @@ export default function PowerRankingsPage() {
             <span>NHL95 Gazette Weekly Roast & Power Poll</span>
           </div>
           <h1 className="text-3xl sm:text-5xl md:text-6xl font-black uppercase tracking-tighter">
-            Monday Power Rankings
+            Power Rankings
           </h1>
           <p className="text-xs sm:text-sm italic text-neutral-700 mt-1">
-            Official Weekly Coach & Club Inspection — Published Every Monday Morning at 8:00 AM ET
+            Official Coach &amp; Club Inspection — Updated Every 2nd Day at 8:00 AM ET
           </p>
 
           {/* Formula Banner */}
@@ -1034,11 +1026,11 @@ export default function PowerRankingsPage() {
           <div className="mt-3 flex flex-wrap items-center justify-center gap-2 sm:gap-4 text-[11px] sm:text-xs font-sans font-bold uppercase tracking-wider">
             <span className="bg-black text-white px-3 py-1 border border-black flex items-center gap-1.5">
               <Calendar className="w-3.5 h-3.5 text-amber-400" />
-              <span>MONDAY EDITION: {editionInfo.editionDisplay}</span>
+              <span>EDITION: {editionInfo.editionDisplay}</span>
             </span>
             <span className="bg-amber-400/30 text-black px-3 py-1 border border-black flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5 text-amber-800" />
-              <span>NEXT AUTO-UPDATE: MONDAY, {editionInfo.nextEditionDisplay} (8:00 AM ET)</span>
+              <span>NEXT AUTO-UPDATE: {editionInfo.nextEditionDisplay} (8:00 AM ET)</span>
             </span>
           </div>
         </header>
@@ -1095,7 +1087,7 @@ export default function PowerRankingsPage() {
         {/* Rankings List */}
         {loading ? (
           <div className="border border-black/20 bg-white p-12 text-center font-sans font-bold uppercase tracking-widest text-sm animate-pulse shadow-xs">
-            Compiling Monday Morning Coach Roasts & Power Index...
+            Compiling Power Rankings &amp; Power Index...
           </div>
         ) : visibleRankings.length === 0 ? (
           <div className="border border-black/20 bg-white p-12 text-center font-sans font-bold uppercase tracking-widest text-sm text-neutral-600 shadow-xs">
