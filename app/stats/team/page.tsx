@@ -451,7 +451,7 @@ export default function TeamStatsPage() {
     try {
       // Parallel fetch of all essential tables matching StandingsPage & RecordPage architecture
       const [teamsRes, standingsRes, schedRes, gamestatsRes, masterRes, statsRes, coachesRes] = await Promise.all([
-        supabase.from('league_teams').select('team_id, team_name, abbreviation, logo_url, coach_id, coach_name, conference, division, league_id').eq('league_id', numericLeagueId),
+        supabase.from('league_teams').select('team_id, team_name, abbreviation, logo_url, coach_id, conference, division, league_id').eq('league_id', numericLeagueId),
         supabase.from('league_standings').select('*').eq('season_id', numericLeagueId),
         supabase.from('league_schedule').select('game_id, home_team_id, away_team_id, played, home_score, away_score, game_meta').eq('league_id', numericLeagueId).order('game_id', { ascending: true }),
         supabase.from('league_gamestats').select('*').eq('league_id', numericLeagueId),
@@ -491,7 +491,7 @@ export default function TeamStatsPage() {
       activeTeamIds.forEach((tId: number) => {
         const tInfo = effectiveTeams.find((t: any) => Number(t.team_id) === tId) ||
                       allTeamsData.find((t: any) => Number(t.team_id) === tId);
-        const cName = (tInfo?.coach_id && coachMap.get(Number(tInfo.coach_id))) || tInfo?.coach_name || 'TBA';
+        const cName = (tInfo?.coach_id && coachMap.get(Number(tInfo.coach_id))) || 'TBA';
 
         teamMap[tId] = {
           team_id: tId,
@@ -568,7 +568,7 @@ export default function TeamStatsPage() {
         if (num && num !== 999 && num !== 0 && num !== 68) {
           if (!teamMap[num]) {
             const tInfo = matchTeam || allTeamsData.find((t: any) => Number(t.team_id) === num);
-            const cName = (tInfo?.coach_id && coachMap.get(Number(tInfo.coach_id))) || tInfo?.coach_name || 'TBA';
+            const cName = (tInfo?.coach_id && coachMap.get(Number(tInfo.coach_id))) || 'TBA';
             teamMap[num] = {
               team_id: num,
               team_name: tInfo?.team_name || `Club #${num}`,
