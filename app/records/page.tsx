@@ -597,7 +597,7 @@ export default function RecordsPage() {
             .range(0, 4999)
         ).catch(() => ({ data: [] })),
         Promise.resolve(
-          supabase.from('leagues').select('*').range(0, 999)
+          supabase.from('leagues').select('league_id, league_name, status, playoff_teams').range(0, 999)
         ).catch(() => ({ data: [] })),
         Promise.resolve(
           supabase.from('league_coaches').select('coach_id, coach_name').range(0, 999)
@@ -1814,7 +1814,7 @@ export default function RecordsPage() {
           </div>
 
           {/* League Selector Tabs with League Logos */}
-          <div className="flex items-center gap-2 bg-white border-2 border-black p-1.5 shadow-sm self-start md:self-center rounded-xs overflow-x-auto max-w-full no-scrollbar">
+          <div className="flex items-center gap-2 bg-white border border-black/20 p-1.5 shadow-xs self-start md:self-center rounded-sm overflow-x-auto max-w-full no-scrollbar">
             {LEAGUES.map((l) => {
               const isSelected = selectedLeague === l.id;
               return (
@@ -1854,7 +1854,7 @@ export default function RecordsPage() {
         </div>
 
         {/* 2. Category Buttons & Selectors */}
-        <div className="mt-4 sm:mt-6 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 sm:gap-4 bg-white border-2 border-black p-3 sm:p-4 shadow-sm">
+        <div className="mt-4 sm:mt-6 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 sm:gap-4 bg-white border border-black/20 rounded-sm p-3 sm:p-4 shadow-xs">
           <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             <span className="text-xs font-black uppercase text-gray-600 mr-1 sm:mr-2">Category:</span>
             {[
@@ -2038,7 +2038,7 @@ export default function RecordsPage() {
       {/* 3. RANKED TOP 10 LEADERBOARD TABLE                   */}
       {/* ==================================================== */}
       <section className="mb-10">
-        <div className="bg-white border-2 border-black shadow-sm p-4 sm:p-6">
+        <div className="bg-white border border-black/20 rounded-sm shadow-xs p-4 sm:p-6">
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b-2 border-black pb-3 mb-4 gap-2">
             <div>
               <h2 className="text-xl sm:text-2xl font-black uppercase tracking-tight flex items-center gap-2">
@@ -2154,7 +2154,7 @@ export default function RecordsPage() {
       {/* 4. ALL CATEGORIES: SINGLE-LINE SUMMARY DIRECTORY    */}
       {/* ==================================================== */}
       <section className="mb-10">
-        <div className="bg-white border-2 border-black shadow-sm p-4 sm:p-6">
+        <div className="bg-white border border-black/20 rounded-sm shadow-xs p-4 sm:p-6">
           <div className="border-b-2 border-black pb-3 mb-4">
             <h2 className="text-xl sm:text-2xl font-black uppercase tracking-tight flex items-center gap-2">
               {activeLeagueObj.logoUrl && (
@@ -2223,7 +2223,7 @@ export default function RecordsPage() {
       {/* 5. TEAM RECORD BOOK: SEASON, GAME & FRANCHISE        */}
       {/* ==================================================== */}
       <section id="team-records" className="mb-10 scroll-mt-4">
-        <div className="bg-white border-2 border-black shadow-sm p-4 sm:p-6">
+        <div className="bg-white border border-black/20 rounded-sm shadow-xs p-4 sm:p-6">
           <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center border-b-2 border-black pb-3 mb-3 gap-3">
             <div>
               <h2 className="text-xl sm:text-2xl font-black uppercase tracking-tight flex items-center gap-2">
@@ -2306,7 +2306,7 @@ export default function RecordsPage() {
                     {visible.map((card) => {
                       const leader = card.top[0];
                       return (
-                        <div key={card.id} className="border-2 border-black bg-[#faf8f5] flex flex-col">
+                        <div key={card.id} className="border border-black/20 rounded-sm bg-[#faf8f5] flex flex-col">
                           <div className="bg-black text-white px-3 py-1.5 flex items-center justify-between gap-2">
                             <span className="text-[11px] font-black uppercase tracking-wide truncate">{card.label}</span>
                             <span className="text-[9px] font-mono font-black uppercase text-yellow-400 shrink-0">{card.unit}</span>
