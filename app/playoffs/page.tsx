@@ -566,6 +566,48 @@ const SeriesModal = ({
   });
 
   const [activeTab, setActiveTab] = useState<'summary' | 'team_stats' | 'skaters' | 'goalies' | 'scoring' | 'penalties'>('summary');
+  const [seriesLeaders, setSeriesLeaders] = useState<Array<{ name: string; teamAbbr: string; g: number; a: number; pts: number }>>([]);
+
+  useEffect(() => {
+    const gIds = games.map(g => Number(g.game_id)).filter(id => !isNaN(id) && id > 0);
+    if (gIds.length === 0) {
+      setSeriesLeaders([]);
+      return;
+    }
+    let mounted = true;
+    (async () => {
+      const { data: rows } = await supabase
+        .from('league_playoff_player_stats_master')
+        .select('player_id, team_id, pos_played, goals, assists')
+        .in('game_id', gIds);
+      if (!mounted || !rows || rows.length === 0) return;
+      const pIds = Array.from(new Set(rows.map((r: any) => Number(r.player_id)).filter(id => id > 1)));
+      const { data: dbp } = pIds.length > 0
+        ? await supabase.from('league_player_database').select('player_id, player_name').in('player_id', pIds)
+        : { data: [] as any[] };
+      const nMap = new Map<number, string>();
+      (dbp || []).forEach((p: any) => nMap.set(Number(p.player_id), String(p.player_name || '').trim()));
+      const agg = new Map<string, { name: string; teamAbbr: string; g: number; a: number; pts: number }>();
+      rows.forEach((r: any) => {
+        if (String(r.pos_played || '').toUpperCase() === 'G') return;
+        const pid = Number(r.player_id);
+        const tid = Number(r.team_id);
+        if (!pid || pid <= 1) return;
+        const abbr = tid === Number(match.home_team_id) ? (home?.abbreviation || 'HOM') : (away?.abbreviation || 'AWY');
+        const key = `${pid}_${tid}`;
+        const cur = agg.get(key) || { name: nMap.get(pid) || `Player #${pid}`, teamAbbr: abbr, g: 0, a: 0, pts: 0 };
+        const gl = Number(r.goals || 0);
+        const as = Number(r.assists || 0);
+        cur.g += gl;
+        cur.a += as;
+        cur.pts += gl + as;
+        agg.set(key, cur);
+      });
+      const top = Array.from(agg.values()).sort((a, b) => b.pts - a.pts || b.g - a.g).slice(0, 4);
+      if (mounted) setSeriesLeaders(top);
+    })();
+    return () => { mounted = false; };
+  }, [match.playoff_id, games.length]);
 
   const [gameBoxscore, setGameBoxscore] = useState<{
     skaters: any[];
@@ -1119,6 +1161,18 @@ const SeriesModal = ({
                         </div>
                       </div>
                     </div>
+                    {seriesLeaders.length > 0 && (
+                      <div className="mt-2.5 pt-2 border-t border-slate-200 flex flex-wrap items-center gap-2 text-[11px] font-mono">
+                        <span className="text-[10px] font-black uppercase text-slate-500">Series Leaders:</span>
+                        {seriesLeaders.map((sl, i) => (
+                          <span key={`sl-${i}`} className="bg-white border border-slate-200 rounded px-2 py-0.5 font-semibold text-slate-800">
+                            {sl.name} <span className="text-slate-400">({sl.teamAbbr})</span>{' '}
+                            <span className="font-black text-emerald-700">{sl.pts}P</span>{' '}
+                            <span className="text-[10px] text-slate-500">({sl.g}G-{sl.a}A)</span>
+                          </span>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 );
               })()}
@@ -2639,7 +2693,7 @@ export default function PlayoffBracket() {
           )}
 
           <div className="bg-white border border-slate-200 rounded-lg px-3.5 py-2 shadow-xs flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Award className="w-4 h-4 text-amber-600 shrink-0" />
               <span className="text-[11px] font-black uppercase tracking-wider text-slate-800">
                 {mvpIsProjected ? 'Projected Bracket & MVP Watch' : 'Conn Smythe / Playoff MVP Tracker'}
@@ -2649,6 +2703,23 @@ export default function PlayoffBracket() {
                   Live Standings Seedings &amp; Series Odds
                 </span>
               )}
+              {(() => {
+                const allPoGames = matches.flatMap(m => m.results || []);
+                const uniqueGames = new Map<number, any>();
+                allPoGames.forEach(g => { if (g.game_id) uniqueGames.set(Number(g.game_id), g); });
+                if (uniqueGames.size === 0) return null;
+                let otCount = 0;
+                let totalGoals = 0;
+                uniqueGames.forEach(g => {
+                  if (getGameOTStatus(g).isOT) otCount++;
+                  totalGoals += Number(g.home_score || 0) + Number(g.away_score || 0);
+                });
+                return (
+                  <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">
+                    {uniqueGames.size} GP • {totalGoals} Goals ({(totalGoals / uniqueGames.size).toFixed(1)}/G){otCount > 0 ? ` • ${otCount} OT` : ''}
+                  </span>
+                );
+              })()}
             </div>
             {mvpCandidates.length > 0 && (
               <div className="flex flex-wrap items-center gap-2">
