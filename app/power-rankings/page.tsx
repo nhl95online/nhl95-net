@@ -361,8 +361,8 @@ export default function PowerRankingsPage() {
       const loadedSeasonIds = new Set<string>();
       try {
         const [standingsSeasonsRes, statsSeasonsRes] = await Promise.all([
-          supabase.from('league_standings').select('season_id'),
-          supabase.from('league_gamestats').select('league_id'),
+          supabase.from('league_standings').select('season_id').gt('season_id', 40),
+          supabase.from('league_gamestats').select('league_id').gt('league_id', 40),
         ]);
         (standingsSeasonsRes.data || []).forEach((r: any) => {
           if (r.season_id != null) loadedSeasonIds.add(String(r.season_id).trim());
@@ -424,7 +424,7 @@ export default function PowerRankingsPage() {
           .order('game_id', { ascending: true }),
         supabase
           .from('league_gamestats')
-          .select('*')
+          .select('game_id, home_team_id, away_team_id, league_id, home_score, away_score, game_meta')
           .eq('league_id', numericLeagueId),
         supabase
           .from('league_teams')
@@ -432,11 +432,11 @@ export default function PowerRankingsPage() {
           .eq('league_id', numericLeagueId),
         supabase
           .from('league_standings')
-          .select('*')
+          .select('season_id, team_id, gp, w, l, t, otl, pts, gf, ga, gd')
           .eq('season_id', numericLeagueId),
         supabase
           .from('league_coaches')
-          .select('*'),
+          .select('coach_id, coach_name'),
         supabase
           .from('league_playoffs')
           .select('*')
@@ -1044,7 +1044,7 @@ export default function PowerRankingsPage() {
         </header>
 
         {/* Controls Bar: League Filter, Season Dropdown, Search */}
-        <div className="bg-[#ece8de] border-2 border-black p-3 mb-6 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 font-sans">
+        <div className="bg-[#ece8de] border border-black/20 p-3 mb-6 shadow-xs flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 font-sans">
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex items-center border border-black bg-white">
               {['ALL', 'W', 'Q', 'O', 'V', 'G'].map((type) => (
@@ -1094,11 +1094,11 @@ export default function PowerRankingsPage() {
 
         {/* Rankings List */}
         {loading ? (
-          <div className="border-2 border-black bg-white p-12 text-center font-sans font-bold uppercase tracking-widest text-sm animate-pulse">
+          <div className="border border-black/20 bg-white p-12 text-center font-sans font-bold uppercase tracking-widest text-sm animate-pulse shadow-xs">
             Compiling Monday Morning Coach Roasts & Power Index...
           </div>
         ) : visibleRankings.length === 0 ? (
-          <div className="border-2 border-black bg-white p-12 text-center font-sans font-bold uppercase tracking-widest text-sm text-neutral-600">
+          <div className="border border-black/20 bg-white p-12 text-center font-sans font-bold uppercase tracking-widest text-sm text-neutral-600 shadow-xs">
             No teams matched your filter for {currentSeasonObj?.league_name || 'this season'}.
           </div>
         ) : (
@@ -1122,7 +1122,7 @@ export default function PowerRankingsPage() {
                   )}
 
                   <article
-                    className={`border-2 border-black bg-[#fdfaf3] shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] transition hover:translate-x-[1px] hover:translate-y-[1px] ${
+                    className={`border border-black/20 bg-[#fdfaf3] shadow-xs transition hover:shadow-sm ${
                       isTop3 ? 'ring-2 ring-amber-500/60' : ''
                     }`}
                   >

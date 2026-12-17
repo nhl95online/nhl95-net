@@ -378,16 +378,16 @@ export default function TradesPage() {
       setLoadingArchive(true);
       try {
         const [seasonRes, teamsRes, coachesRes, tradesRes, draftsRes, standingsRes, leaguesRulesRes] = await Promise.all([
-          supabase.from('league_seasons').select('*').order('league_id', { ascending: false }),
-          supabase.from('league_teams').select('*'),
-          supabase.from('league_coaches').select('*'),
-          supabase.from('league_trades').select('*').order('trade id', { ascending: false }),
+          supabase.from('league_seasons').select('league_id, season_name').order('league_id', { ascending: false }),
+          supabase.from('league_teams').select('*').range(0, 4999),
+          supabase.from('league_coaches').select('*').range(0, 999),
+          supabase.from('league_trades').select('*').order('trade id', { ascending: false }).range(0, 4999),
           supabase.from('league_drafts').select(`
             round, pick_number, year, transaction_type, league_id,
             league_player_database (player_id, player_name, pos, ratings, player_info),
             league_teams (team_id, team_name, abbreviation, logo_url)
-          `),
-          supabase.from('league_standings').select('team_id, season_id, pts, w, gd, gf'),
+          `).range(0, 4999),
+          supabase.from('league_standings').select('team_id, season_id, pts, w, gd, gf').range(0, 4999),
           supabase.from('leagues').select('league_id, rules_json').in('league_id', [39, 40, 41, 54])
         ]);
 
@@ -2563,7 +2563,7 @@ export default function TradesPage() {
                                     return (
                                       <div 
                                         key={idx} 
-                                        className="bg-[#fdfaf5] border-2 border-black p-2.5 shadow-2xs hover:border-black transition-all group"
+                                        className="bg-[#fdfaf5] border border-black/20 p-2.5 shadow-xs hover:border-black/40 transition-all group"
                                       >
                                         <div className="flex items-center justify-between gap-2">
                                           <div className="flex items-center gap-2.5 min-w-0">
@@ -2711,7 +2711,7 @@ export default function TradesPage() {
                                     return (
                                       <div 
                                         key={idx} 
-                                        className="bg-[#fdfaf5] border-2 border-black p-2.5 shadow-2xs hover:border-black transition-all group"
+                                        className="bg-[#fdfaf5] border border-black/20 p-2.5 shadow-xs hover:border-black/40 transition-all group"
                                       >
                                         <div className="flex items-center justify-between gap-2">
                                           <div className="flex items-center gap-2.5 min-w-0">
