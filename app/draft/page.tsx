@@ -4936,7 +4936,7 @@ export default function DraftPage() {
                   </div>
 
                   {/* Large Broadcast Pick Cards Row */}
-                  <div className="flex items-stretch gap-3 overflow-x-auto px-4 py-3">
+                  <div className="flex items-stretch gap-2 overflow-x-auto px-3 py-2">
                     {tickerSlots.map((slot) => {
                       const isPassed = isSlotPassed(slot.transaction);
                       const isFilled = Boolean(slot.player && slot.player !== 'N/A' && slot.player.trim() !== '');
@@ -4953,14 +4953,14 @@ export default function DraftPage() {
                               setOverridePickSlot(slot);
                             }
                           }}
-                          className={`shrink-0 min-w-[215px] sm:min-w-[235px] px-3 py-2 border text-left transition-all cursor-pointer flex items-center gap-2.5 ${
+                          className={`shrink-0 min-w-[175px] sm:min-w-[195px] px-2.5 py-1.5 border text-left transition-all cursor-pointer flex items-center gap-2 ${
                             isOnClock
                               ? 'bg-amber-400 text-black border-white ring-1 ring-amber-300 shadow-xs'
                               : isPassed
-                                ? 'bg-[#1c1b18] text-neutral-300 border-amber-700/60 opacity-85'
+                                ? 'bg-[#1c1b18] text-neutral-300 border-amber-700/50 opacity-85'
                                 : isFilled
-                                  ? 'bg-[#1a202c] hover:bg-[#242c3d] text-white border-emerald-500/70'
-                                  : 'bg-[#171920] hover:bg-[#20242e] text-neutral-200 border-neutral-700'
+                                  ? 'bg-[#1a202c] hover:bg-[#242c3d] text-white border-emerald-500/50'
+                                  : 'bg-[#171920] hover:bg-[#20242e] text-neutral-200 border-neutral-700/70'
                           }`}
                         >
                           {/* Pick Number & Round Badge */}
@@ -5471,10 +5471,10 @@ export default function DraftPage() {
                       </div>
 
                       {/* LEAGUE ROSTER STATUS (G / F / D OPENINGS & COMPLIANCE) */}
-                      <div className="bg-[#faf8f5] border-2 border-black px-3 py-2 font-mono flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="bg-black text-white text-[10px] font-black uppercase px-2 py-0.5 shrink-0">
-                            LEAGUE ROSTER STATUS
+                      <div className="bg-[#faf8f5] border border-black/15 px-3 py-1.5 font-mono flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-[10px] font-black uppercase text-neutral-600 shrink-0 mr-1">
+                            ROSTER STATUS:
                           </span>
                           {(['G', 'F', 'D'] as const).map((posKey) => {
                             const st = activeTeamRosterData.posStatus[posKey];
@@ -5487,16 +5487,16 @@ export default function DraftPage() {
                                 type="button"
                                 onClick={() => setProspectPos(posKey)}
                                 title={`Click to filter Top Available by ${posKey}`}
-                                className={`px-2 py-0.5 text-[10.5px] font-black uppercase border border-black cursor-pointer transition-colors flex items-center gap-1 ${
+                                className={`px-2 py-0.5 text-[10px] font-black uppercase border rounded-xs cursor-pointer transition-colors flex items-center gap-1 ${
                                   isOver
-                                    ? 'bg-red-600 text-white hover:bg-red-700'
+                                    ? 'bg-red-100 text-red-900 border-red-300 hover:bg-red-200'
                                     : isOpen
-                                      ? 'bg-amber-300 text-black hover:bg-amber-400'
-                                      : 'bg-emerald-100 text-emerald-950 hover:bg-emerald-200'
+                                      ? 'bg-amber-100 text-amber-900 border-amber-300 hover:bg-amber-200'
+                                      : 'bg-emerald-50 text-emerald-900 border-emerald-200 hover:bg-emerald-100'
                                 }`}
                               >
                                 <span>{posKey}: {st.count}/{st.max}</span>
-                                <span className="text-[9.5px] opacity-90">
+                                <span className="text-[9.5px] opacity-85">
                                   {isOver ? `(OVER ${Math.abs(diff)})` : isOpen ? `(NEED ${diff})` : '(FULL)'}
                                 </span>
                               </button>
@@ -5688,8 +5688,8 @@ export default function DraftPage() {
                                       return (
                                         <td key={`${player.key}-cur-${attr.short}`} className="py-1.5 px-1 text-center">
                                           <span
-                                            style={{ backgroundColor: hm.bg, color: hm.text, borderColor: hm.border }}
-                                            className="inline-block w-6 py-0.5 text-center font-black text-[11px] border"
+                                            style={{ backgroundColor: hm.bg, color: hm.text }}
+                                            className="inline-block w-5 py-0.5 text-center font-bold text-[11px] rounded-xs"
                                             title={
                                               attr.raw !== undefined
                                                 ? `${attr.label}: ${attr.level}/6 (Raw ${attr.raw})`
@@ -5962,8 +5962,8 @@ export default function DraftPage() {
                                       return (
                                         <td key={`${goalie.key}-cur-${attr.short}`} className="py-1.5 px-1 text-center">
                                           <span
-                                            style={{ backgroundColor: hm.bg, color: hm.text, borderColor: hm.border }}
-                                            className="inline-block w-6 py-0.5 text-center font-black text-[11px] border"
+                                            style={{ backgroundColor: hm.bg, color: hm.text }}
+                                            className="inline-block w-5 py-0.5 text-center font-bold text-[11px] rounded-xs"
                                             title={`${attr.label}: ${attr.level}/6`}
                                           >
                                             {attr.level || '-'}
@@ -6357,8 +6357,8 @@ export default function DraftPage() {
                                     return (
                                       <td key={`top-avail-attr-${player.player_id}-${attr.short}`} className="py-1.5 px-1 text-center">
                                         <span
-                                          style={{ backgroundColor: hm.bg, color: hm.text, borderColor: hm.border }}
-                                          className="inline-block w-6 py-0.5 text-center font-black text-[11px] border"
+                                          style={{ backgroundColor: hm.bg, color: hm.text }}
+                                          className="inline-block w-5 py-0.5 text-center font-bold text-[11px] rounded-xs"
                                           title={`${attr.label}: ${attr.level}/6`}
                                         >
                                           {attr.level || '-'}
@@ -7013,8 +7013,8 @@ export default function DraftPage() {
                               return (
                                 <td key={`full-board-attr-${p.player_id}-${attr.short}`} className="py-1.5 px-1 text-center">
                                   <span
-                                    style={{ backgroundColor: hm.bg, color: hm.text, borderColor: hm.border }}
-                                    className="inline-block w-6 py-0.5 text-center font-black text-[11px] border"
+                                    style={{ backgroundColor: hm.bg, color: hm.text }}
+                                    className="inline-block w-5 py-0.5 text-center font-bold text-[11px] rounded-xs"
                                     title={`${attr.label}: ${attr.level}/6`}
                                   >
                                     {attr.level || '-'}
