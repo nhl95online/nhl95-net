@@ -7,13 +7,11 @@ import { Menu, X, ChevronDown, Lock, ShieldCheck, LogIn, LogOut } from 'lucide-r
 import { useCoachAuth } from '@/lib/coach-auth';
 
 export default function Navbar() {
-  const [isResultsOpen, setIsResultsOpen] = useState(false);
-  const [isRostersOpen, setIsRostersOpen] = useState(false);
+  const [isSeasonOpen, setIsSeasonOpen] = useState(false);
   const [isStatsOpen, setIsStatsOpen] = useState(false);
   const [isExtrasOpen, setIsExtrasOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [isMobileResultsOpen, setIsMobileResultsOpen] = useState(false);
-  const [isMobileRostersOpen, setIsMobileRostersOpen] = useState(false);
+  const [isMobileSeasonOpen, setIsMobileSeasonOpen] = useState(false);
   const [isMobileStatsOpen, setIsMobileStatsOpen] = useState(false);
   const [isMobileExtrasOpen, setIsMobileExtrasOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -33,8 +31,7 @@ export default function Navbar() {
 
   const closeMobileMenu = () => {
     setIsMobileMenuOpen(false);
-    setIsMobileResultsOpen(false);
-    setIsMobileRostersOpen(false);
+    setIsMobileSeasonOpen(false);
     setIsMobileStatsOpen(false);
     setIsMobileExtrasOpen(false);
   };
@@ -130,49 +127,33 @@ export default function Navbar() {
         </Link>
 
         {/* Desktop Navigation Links (Centered in the space to the right of the logo on screens >= md) */}
-        <div className="hidden md:flex items-center justify-center flex-wrap gap-3.5 lg:gap-6 text-xs lg:text-[13px] text-black uppercase font-bold tracking-wider flex-1">
+        <div className="hidden md:flex items-center justify-center flex-wrap gap-4 lg:gap-7 text-xs lg:text-[13px] text-black uppercase font-bold tracking-wider flex-1">
           <Link href="/standings" className="hover:underline transition">Standings</Link>
-          <Link href="/power-rankings" className="hover:underline transition text-red-900 font-black">Power Rankings</Link>
 
-          {/* Desktop Dropdown for Results (Schedule & Scores + Playoffs) */}
+          {/* Desktop Dropdown for Season (Schedule, Playoffs, Power Rankings, Rosters, Draft, Trades, Awards, Records) */}
           <div
             className="relative"
-            onMouseEnter={() => setIsResultsOpen(true)}
-            onMouseLeave={() => setIsResultsOpen(false)}
+            onMouseEnter={() => setIsSeasonOpen(true)}
+            onMouseLeave={() => setIsSeasonOpen(false)}
           >
             <button className="hover:underline transition cursor-pointer uppercase flex items-center gap-1 font-bold py-1">
-              Results <ChevronDown className="w-3 h-3 opacity-60" />
+              Season <ChevronDown className="w-3 h-3 opacity-60" />
             </button>
-            {isResultsOpen && (
-              <div className="absolute top-full left-0 bg-[#f4f1ea] border-2 border-black py-1 w-52 flex flex-col z-50 shadow-lg">
+            {isSeasonOpen && (
+              <div className="absolute top-full left-0 bg-[#f4f1ea] border-2 border-black py-1 w-56 flex flex-col z-50 shadow-lg">
                 <Link href="/schedule" className="px-4 py-2 hover:bg-black hover:text-white font-bold transition-colors">Schedule &amp; Scores</Link>
                 <Link href="/playoffs" className="px-4 py-2 hover:bg-black hover:text-white font-bold transition-colors text-amber-900">Playoffs</Link>
-              </div>
-            )}
-          </div>
-
-          {/* Desktop Dropdown for Rosters & Teams */}
-          <div 
-            className="relative" 
-            onMouseEnter={() => setIsRostersOpen(true)} 
-            onMouseLeave={() => setIsRostersOpen(false)}
-          >
-            <button className="hover:underline transition cursor-pointer uppercase flex items-center gap-1 font-bold py-1">
-              Rosters <ChevronDown className="w-3 h-3 opacity-60" />
-            </button>
-            {isRostersOpen && (
-              <div className="absolute top-full left-0 bg-[#f4f1ea] border-2 border-black py-1 w-56 flex flex-col z-50 shadow-lg">
-                <Link href="/team" className="px-4 py-2 hover:bg-black hover:text-white font-bold transition-colors text-red-800">League Directory</Link>
+                <Link href="/power-rankings" className="px-4 py-2 hover:bg-black hover:text-white font-black transition-colors text-red-900 border-b border-black/15">Power Rankings</Link>
                 <Link href="/team?tab=rosters" className="px-4 py-2 hover:bg-black hover:text-white font-bold transition-colors text-emerald-900">League Rosters</Link>
-                <Link href="/team?tab=coach" className="px-4 py-2 hover:bg-black hover:text-white font-bold transition-colors text-amber-900">Coach Profile</Link>
-                <Link href="/trades" className="px-4 py-2 hover:bg-black hover:text-white font-bold transition-colors">Trade Machine</Link>
                 <Link href="/draft" className="px-4 py-2 hover:bg-black hover:text-white transition-colors">Draft Central</Link>
-                <Link href="/players" className="px-4 py-2 hover:bg-black hover:text-white transition-colors">Player Database</Link>
+                <Link href="/trades" className="px-4 py-2 hover:bg-black hover:text-white font-bold transition-colors border-b border-black/15">Trade Machine</Link>
+                <Link href="/awards" className="px-4 py-2 hover:bg-black hover:text-white font-bold transition-colors">Awards</Link>
+                <Link href="/records" className="px-4 py-2 hover:bg-black hover:text-white font-bold transition-colors">Records</Link>
               </div>
             )}
           </div>
 
-          {/* Desktop Dropdown for Stats */}
+          {/* Desktop Dropdown for Stats & Directory */}
           <div 
             className="relative" 
             onMouseEnter={() => setIsStatsOpen(true)} 
@@ -182,14 +163,17 @@ export default function Navbar() {
               Stats <ChevronDown className="w-3 h-3 opacity-60" />
             </button>
             {isStatsOpen && (
-              <div className="absolute top-full left-0 bg-[#f4f1ea] border-2 border-black py-1 w-48 flex flex-col z-50 shadow-lg">
-                <Link href="/stats" className="px-4 py-2 hover:bg-black hover:text-white font-bold transition-colors">Players</Link>
-                <Link href="/stats/team" className="px-4 py-2 hover:bg-black hover:text-white font-bold transition-colors">Teams</Link>
+              <div className="absolute top-full left-0 bg-[#f4f1ea] border-2 border-black py-1 w-52 flex flex-col z-50 shadow-lg">
+                <Link href="/stats" className="px-4 py-2 hover:bg-black hover:text-white font-bold transition-colors">Player Stats</Link>
+                <Link href="/stats/team" className="px-4 py-2 hover:bg-black hover:text-white font-bold transition-colors border-b border-black/15">Team Stats</Link>
+                <Link href="/players" className="px-4 py-2 hover:bg-black hover:text-white transition-colors">Player Database</Link>
+                <Link href="/team" className="px-4 py-2 hover:bg-black hover:text-white font-bold transition-colors text-red-800">League Directory</Link>
+                <Link href="/team?tab=coach" className="px-4 py-2 hover:bg-black hover:text-white font-bold transition-colors text-amber-900">Coach Profile</Link>
               </div>
             )}
           </div>
 
-          {/* Desktop Dropdown for Extras (Awards, Records, Mod My Team, Setup Guide, ROMs, Managers, Stream Overlays) */}
+          {/* Desktop Dropdown for Extras (Mod My Team, Setup Guide, ROMs, Stream Overlays) */}
           <div 
             className="relative" 
             onMouseEnter={() => setIsExtrasOpen(true)} 
@@ -200,26 +184,17 @@ export default function Navbar() {
             </button>
             {isExtrasOpen && (
               <div className="absolute top-full left-0 bg-[#f4f1ea] border-2 border-black py-1 w-56 flex flex-col z-50 shadow-lg">
-                <Link href="/awards" className="px-4 py-2 hover:bg-black hover:text-white font-bold transition-colors">
-                  Awards
-                </Link>
-                <Link href="/records" className="px-4 py-2 hover:bg-black hover:text-white font-bold transition-colors">
-                  Records
-                </Link>
                 <Link href="/mod-my-team" className="px-4 py-2 hover:bg-black hover:text-white font-black transition-colors text-amber-900">
                   Mod My Team
                 </Link>
-                <Link href="/setup-guide" className="px-4 py-2 hover:bg-black hover:text-white font-bold transition-colors text-amber-900 border-b border-black/15">
+                <Link href="/setup-guide" className="px-4 py-2 hover:bg-black hover:text-white font-bold transition-colors text-amber-900">
                   Setup Guide
                 </Link>
                 <Link href="/roms" className="px-4 py-2 hover:bg-black hover:text-white font-bold transition-colors">
-                  ROMs & Files
-                </Link>
-                <Link href="/team?tab=coach" className="px-4 py-2 hover:bg-black hover:text-white font-bold transition-colors">
-                  Coach Profile
+                  ROMs &amp; Files
                 </Link>
                 <Link href="/setup-guide?tab=overlays" className="px-4 py-2 hover:bg-black hover:text-white font-bold transition-colors">
-                  Stream Overlays & Tools
+                  Stream Overlays &amp; Tools
                 </Link>
               </div>
             )}
@@ -265,96 +240,25 @@ export default function Navbar() {
           >
             Standings <span>→</span>
           </Link>
-          <Link 
-            href="/power-rankings" 
-            onClick={closeMobileMenu}
-            className="py-2 px-3 hover:bg-black/5 border-b border-black/10 flex items-center justify-between text-red-900 font-black"
-          >
-            Power Rankings <span>→</span>
-          </Link>
-
-          {/* Mobile Collapsible Results Section */}
+          {/* Mobile Collapsible Season Section */}
           <div className="border-b border-black/10">
             <button
-              onClick={() => setIsMobileResultsOpen(!isMobileResultsOpen)}
+              onClick={() => setIsMobileSeasonOpen(!isMobileSeasonOpen)}
               className="w-full py-2 px-3 hover:bg-black/5 flex items-center justify-between uppercase font-bold text-xs"
             >
-              <span>Results</span>
-              <ChevronDown className={`w-4 h-4 transition-transform ${isMobileResultsOpen ? 'rotate-180' : ''}`} />
+              <span>Season</span>
+              <ChevronDown className={`w-4 h-4 transition-transform ${isMobileSeasonOpen ? 'rotate-180' : ''}`} />
             </button>
-            {isMobileResultsOpen && (
+            {isMobileSeasonOpen && (
               <div className="pl-4 pb-2 flex flex-col gap-1 bg-black/5 pt-1 rounded-xs">
-                <Link 
-                  href="/schedule" 
-                  onClick={closeMobileMenu}
-                  className="py-1.5 px-3 hover:bg-black hover:text-white rounded-xs font-semibold"
-                >
-                  • Schedule &amp; Scores
-                </Link>
-                <Link 
-                  href="/playoffs" 
-                  onClick={closeMobileMenu}
-                  className="py-1.5 px-3 hover:bg-black hover:text-white rounded-xs font-semibold text-amber-900"
-                >
-                  • Playoffs
-                </Link>
-              </div>
-            )}
-          </div>
-
-          {/* Mobile Collapsible Rosters Section */}
-          <div className="border-b border-black/10">
-            <button
-              onClick={() => setIsMobileRostersOpen(!isMobileRostersOpen)}
-              className="w-full py-2 px-3 hover:bg-black/5 flex items-center justify-between uppercase font-bold text-xs"
-            >
-              <span>Rosters & Teams</span>
-              <ChevronDown className={`w-4 h-4 transition-transform ${isMobileRostersOpen ? 'rotate-180' : ''}`} />
-            </button>
-            {isMobileRostersOpen && (
-              <div className="pl-4 pb-2 flex flex-col gap-1 bg-black/5 pt-1 rounded-xs">
-                <Link 
-                  href="/team" 
-                  onClick={closeMobileMenu}
-                  className="py-1.5 px-3 hover:bg-black hover:text-white rounded-xs font-semibold text-red-800"
-                >
-                  • League Directory
-                </Link>
-                <Link 
-                  href="/team?tab=rosters" 
-                  onClick={closeMobileMenu}
-                  className="py-1.5 px-3 hover:bg-black hover:text-white rounded-xs font-semibold text-emerald-900"
-                >
-                  • League Rosters
-                </Link>
-                <Link 
-                  href="/team?tab=coach" 
-                  onClick={closeMobileMenu}
-                  className="py-1.5 px-3 hover:bg-black hover:text-white rounded-xs font-semibold text-amber-900"
-                >
-                  • Coach Profile
-                </Link>
-                <Link 
-                  href="/trades" 
-                  onClick={closeMobileMenu}
-                  className="py-1.5 px-3 hover:bg-black hover:text-white rounded-xs font-semibold"
-                >
-                  • Trade Machine
-                </Link>
-                <Link 
-                  href="/draft" 
-                  onClick={closeMobileMenu}
-                  className="py-1.5 px-3 hover:bg-black hover:text-white rounded-xs font-semibold"
-                >
-                  • Draft Central
-                </Link>
-                <Link 
-                  href="/players" 
-                  onClick={closeMobileMenu}
-                  className="py-1.5 px-3 hover:bg-black hover:text-white rounded-xs font-semibold"
-                >
-                  • Player Database
-                </Link>
+                <Link href="/schedule" onClick={closeMobileMenu} className="py-1.5 px-3 hover:bg-black hover:text-white rounded-xs font-semibold">• Schedule &amp; Scores</Link>
+                <Link href="/playoffs" onClick={closeMobileMenu} className="py-1.5 px-3 hover:bg-black hover:text-white rounded-xs font-semibold text-amber-900">• Playoffs</Link>
+                <Link href="/power-rankings" onClick={closeMobileMenu} className="py-1.5 px-3 hover:bg-black hover:text-white rounded-xs font-black text-red-900">• Power Rankings</Link>
+                <Link href="/team?tab=rosters" onClick={closeMobileMenu} className="py-1.5 px-3 hover:bg-black hover:text-white rounded-xs font-semibold text-emerald-900">• League Rosters</Link>
+                <Link href="/draft" onClick={closeMobileMenu} className="py-1.5 px-3 hover:bg-black hover:text-white rounded-xs font-semibold">• Draft Central</Link>
+                <Link href="/trades" onClick={closeMobileMenu} className="py-1.5 px-3 hover:bg-black hover:text-white rounded-xs font-semibold">• Trade Machine</Link>
+                <Link href="/awards" onClick={closeMobileMenu} className="py-1.5 px-3 hover:bg-black hover:text-white rounded-xs font-semibold">• Awards</Link>
+                <Link href="/records" onClick={closeMobileMenu} className="py-1.5 px-3 hover:bg-black hover:text-white rounded-xs font-semibold">• Records</Link>
               </div>
             )}
           </div>
@@ -370,20 +274,11 @@ export default function Navbar() {
             </button>
             {isMobileStatsOpen && (
               <div className="pl-4 pb-2 flex flex-col gap-1 bg-black/5 pt-1 rounded-xs">
-                <Link 
-                  href="/stats" 
-                  onClick={closeMobileMenu}
-                  className="py-1.5 px-3 hover:bg-black hover:text-white rounded-xs font-semibold"
-                >
-                  • Players
-                </Link>
-                <Link 
-                  href="/stats/team" 
-                  onClick={closeMobileMenu}
-                  className="py-1.5 px-3 hover:bg-black hover:text-white rounded-xs font-semibold"
-                >
-                  • Teams
-                </Link>
+                <Link href="/stats" onClick={closeMobileMenu} className="py-1.5 px-3 hover:bg-black hover:text-white rounded-xs font-semibold">• Player Stats</Link>
+                <Link href="/stats/team" onClick={closeMobileMenu} className="py-1.5 px-3 hover:bg-black hover:text-white rounded-xs font-semibold">• Team Stats</Link>
+                <Link href="/players" onClick={closeMobileMenu} className="py-1.5 px-3 hover:bg-black hover:text-white rounded-xs font-semibold">• Player Database</Link>
+                <Link href="/team" onClick={closeMobileMenu} className="py-1.5 px-3 hover:bg-black hover:text-white rounded-xs font-semibold text-red-800">• League Directory</Link>
+                <Link href="/team?tab=coach" onClick={closeMobileMenu} className="py-1.5 px-3 hover:bg-black hover:text-white rounded-xs font-semibold text-amber-900">• Coach Profile</Link>
               </div>
             )}
           </div>
@@ -399,55 +294,10 @@ export default function Navbar() {
             </button>
             {isMobileExtrasOpen && (
               <div className="pl-4 pb-2 flex flex-col gap-1 bg-black/5 pt-1 rounded-xs">
-                <Link 
-                  href="/awards" 
-                  onClick={closeMobileMenu}
-                  className="py-1.5 px-3 hover:bg-black hover:text-white rounded-xs font-semibold"
-                >
-                  • Awards
-                </Link>
-                <Link 
-                  href="/records" 
-                  onClick={closeMobileMenu}
-                  className="py-1.5 px-3 hover:bg-black hover:text-white rounded-xs font-semibold"
-                >
-                  • Records
-                </Link>
-                <Link 
-                  href="/mod-my-team" 
-                  onClick={closeMobileMenu}
-                  className="py-1.5 px-3 hover:bg-black hover:text-white rounded-xs font-black text-amber-900"
-                >
-                  • Mod My Team
-                </Link>
-                <Link 
-                  href="/setup-guide" 
-                  onClick={closeMobileMenu}
-                  className="py-1.5 px-3 hover:bg-black hover:text-white rounded-xs font-semibold text-amber-900"
-                >
-                  • Setup Guide
-                </Link>
-                <Link 
-                  href="/roms" 
-                  onClick={closeMobileMenu}
-                  className="py-1.5 px-3 hover:bg-black hover:text-white rounded-xs font-semibold"
-                >
-                  • ROMs & Files
-                </Link>
-                <Link 
-                  href="/team?tab=coach" 
-                  onClick={closeMobileMenu}
-                  className="py-1.5 px-3 hover:bg-black hover:text-white rounded-xs font-semibold"
-                >
-                  • Coach Profile
-                </Link>
-                <Link 
-                  href="/setup-guide?tab=overlays" 
-                  onClick={closeMobileMenu}
-                  className="py-1.5 px-3 hover:bg-black hover:text-white rounded-xs font-semibold"
-                >
-                  • Stream Overlays & Tools
-                </Link>
+                <Link href="/mod-my-team" onClick={closeMobileMenu} className="py-1.5 px-3 hover:bg-black hover:text-white rounded-xs font-black text-amber-900">• Mod My Team</Link>
+                <Link href="/setup-guide" onClick={closeMobileMenu} className="py-1.5 px-3 hover:bg-black hover:text-white rounded-xs font-semibold text-amber-900">• Setup Guide</Link>
+                <Link href="/roms" onClick={closeMobileMenu} className="py-1.5 px-3 hover:bg-black hover:text-white rounded-xs font-semibold">• ROMs &amp; Files</Link>
+                <Link href="/setup-guide?tab=overlays" onClick={closeMobileMenu} className="py-1.5 px-3 hover:bg-black hover:text-white rounded-xs font-semibold">• Stream Overlays &amp; Tools</Link>
               </div>
             )}
           </div>
