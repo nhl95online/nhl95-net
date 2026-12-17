@@ -686,46 +686,7 @@ export default function AwardsPage() {
           }
         });
 
-        // 22: Hall Of Fame (All-Time W League Career Legends & Multi-Cup Champions)
-        if (!Array.from(winnersByAwardSeason.keys()).some(k => k.startsWith('22-'))) {
-          const careerMap = new Map<number, { pid: number; name: string; gp: number; g: number; a: number; pts: number; chks: number; pim: number; tid: number }>();
-          rawApiStats.forEach((s: any) => {
-            if (String(s.pos_played || '').toUpperCase() === 'G') return;
-            const pid = Number(s.player_id);
-            if (!pid) return;
-            const cur = careerMap.get(pid) || { pid, name: s.player_name, gp: 0, g: 0, a: 0, pts: 0, chks: 0, pim: 0, tid: Number(s.team_id) || 0 };
-            cur.gp += Number(s.gp) || 0;
-            cur.g += Number(s.total_goals) || 0;
-            cur.a += Number(s.total_assists) || 0;
-            cur.pts += Number(s.total_points) || 0;
-            cur.chks += Number(s.total_chks) || 0;
-            cur.pim += Number(s.total_pim) || 0;
-            if (s.team_id) cur.tid = Number(s.team_id);
-            careerMap.set(pid, cur);
-          });
-          const topLegends = Array.from(careerMap.values()).sort((a, b) => b.pts - a.pts).slice(0, 10);
-          topLegends.forEach((leg, idx) => {
-            const tInfo = teamMap.get(leg.tid);
-            const syntheticLid = 38 - idx;
-            winnersByAwardSeason.set(`22-${syntheticLid}`, {
-              league_id: syntheticLid,
-              season_badge: `HOF #${idx + 1}`,
-              winner_name: leg.name,
-              subtitle_name: tInfo ? `${tInfo.team_name} (${tInfo.coach_name || 'W League'})` : 'W League Legend',
-              team_name: tInfo?.team_name || 'W League All-Time',
-              team_abbr: tInfo?.abbr || 'HOF',
-              team_logo: tInfo?.logo_url || null,
-              stat_line: `Career: ${leg.gp} GP • ${leg.g} G • ${leg.a} A • ${leg.pts} PTS • ${leg.chks} CHK`,
-              stat_badges: [
-                { label: 'CAREER GP', value: String(leg.gp) },
-                { label: 'G', value: String(leg.g) },
-                { label: 'A', value: String(leg.a) },
-                { label: 'PTS', value: String(leg.pts) },
-                { label: 'CHK', value: String(leg.chks) }
-              ]
-            });
-          });
-        }
+        // 22: Hall Of Fame — populated exclusively from official `award_winners` inductions (no auto-generated entries)
 
         // Compile final ordered AwardCardData list
         const allAwardIds = Array.from(new Set([...DISPLAY_ORDER, ...Array.from(metaByAwardId.keys())]));
@@ -745,7 +706,7 @@ export default function AwardsPage() {
 
           winners.sort((a, b) => b.league_id - a.league_id);
 
-          if (winners.length > 0) {
+          if (winners.length > 0 || aid === 22) {
             compiledAwards.push({
               award_id: aid,
               award_name: def?.name || meta?.name || `Award #${aid}`,
@@ -851,7 +812,7 @@ export default function AwardsPage() {
                       </h3>
                     </div>
                     <span className="bg-yellow-400 text-black font-black text-[10px] uppercase px-1.5 py-0.5 shrink-0">
-                      {activeWinner ? activeWinner.season_badge : 'W'}
+                      {activeWinner ? activeWinner.season_badge : award.award_id === 22 ? 'HOF' : 'W'}
                     </span>
                   </div>
 
@@ -875,11 +836,13 @@ export default function AwardsPage() {
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1 mb-0.5">
                           <span className="text-[8px] font-black uppercase tracking-widest px-1 py-0.2 bg-black text-white">
-                            {isLatest ? `LATEST (${activeWinner?.season_badge})` : `${activeWinner?.season_badge} WINNER`}
+                            {activeWinner
+                              ? (isLatest ? `LATEST (${activeWinner.season_badge})` : `${activeWinner.season_badge} WINNER`)
+                              : 'INDUCTED ONLY'}
                           </span>
                         </div>
-                        <p className="text-sm sm:text-base font-black italic leading-tight text-black truncate" title={activeWinner?.winner_name}>
-                          {activeWinner?.winner_name || 'N/A'}
+                        <p className="text-sm sm:text-base font-black italic leading-tight text-black truncate" title={activeWinner?.winner_name || 'No Inductees Yet'}>
+                          {activeWinner?.winner_name || 'No Inductees Yet'}
                         </p>
 
                         <div className="flex items-center gap-1.5 mt-1">
@@ -893,7 +856,7 @@ export default function AwardsPage() {
                             <Shield className="w-3.5 h-3.5 text-stone-500 shrink-0" />
                           )}
                           <p className="font-bold text-[10px] uppercase tracking-tight text-stone-800 truncate">
-                            {activeWinner?.subtitle_name || activeWinner?.team_name}
+                            {activeWinner ? (activeWinner.subtitle_name || activeWinner.team_name) : 'Official Inductees Only'}
                           </p>
                         </div>
                       </div>
@@ -922,30 +885,36 @@ export default function AwardsPage() {
                     )}
 
                     {/* Previous Winners Dropdown with Stat Lines */}
-                    <div>
-                      <label className="block text-[9px] font-black uppercase tracking-wider text-black mb-0.5">
-                        Previous Winners ({award.winners.length}):
-                      </label>
-                      <div className="relative">
-                        <select
-                          value={selectedIdx}
-                          onChange={(e) =>
-                            setSelectedWinnerIndexByAward((prev) => ({
-                              ...prev,
-                              [award.award_id]: Number(e.target.value)
-                            }))
-                          }
-                          className="w-full bg-white border border-black/30 rounded-xs px-2 py-1 pr-6 text-[11px] font-bold text-black cursor-pointer appearance-none focus:outline-none"
-                        >
-                          {award.winners.map((w, idx) => (
-                            <option key={`${w.league_id}-${idx}`} value={idx}>
-                              {w.season_badge}: {w.winner_name} ({w.team_abbr}) — {w.stat_line}
-                            </option>
-                          ))}
-                        </select>
-                        <ChevronDown className="w-3.5 h-3.5 text-black absolute right-1.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    {award.winners.length > 0 ? (
+                      <div>
+                        <label className="block text-[9px] font-black uppercase tracking-wider text-black mb-0.5">
+                          Previous Winners ({award.winners.length}):
+                        </label>
+                        <div className="relative">
+                          <select
+                            value={selectedIdx}
+                            onChange={(e) =>
+                              setSelectedWinnerIndexByAward((prev) => ({
+                                ...prev,
+                                [award.award_id]: Number(e.target.value)
+                              }))
+                            }
+                            className="w-full bg-white border border-black/30 rounded-xs px-2 py-1 pr-6 text-[11px] font-bold text-black cursor-pointer appearance-none focus:outline-none"
+                          >
+                            {award.winners.map((w, idx) => (
+                              <option key={`${w.league_id}-${idx}`} value={idx}>
+                                {w.season_badge}: {w.winner_name} ({w.team_abbr}) — {w.stat_line}
+                              </option>
+                            ))}
+                          </select>
+                          <ChevronDown className="w-3.5 h-3.5 text-black absolute right-1.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        </div>
                       </div>
-                    </div>
+                    ) : (
+                      <div className="bg-stone-100 border border-black/15 px-2.5 py-2 text-[10px] font-mono font-bold uppercase text-stone-600">
+                        Reserved for official Hall Of Fame inductees only.
+                      </div>
+                    )}
                   </div>
                 </div>
 
