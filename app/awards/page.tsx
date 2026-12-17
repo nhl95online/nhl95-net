@@ -791,18 +791,11 @@ export default function AwardsPage() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-[#f4f1ea] p-3 sm:p-8 font-serif text-black">
-      <header className="max-w-7xl mx-auto text-center border-b-4 border-black pb-4 sm:pb-6 mb-6 sm:mb-8">
-        <div className="inline-flex items-center gap-2 bg-black text-white px-3 py-1 text-[10px] sm:text-xs font-black uppercase tracking-widest mb-2">
-          <Trophy className="w-3.5 h-3.5 text-yellow-400" />
-          WN95HL • W League Official Trophy Case
-        </div>
-        <h1 className="text-3xl sm:text-5xl md:text-6xl font-black tracking-tighter uppercase">
+    <div className="min-h-screen bg-[#f4f1ea] pb-8 font-serif text-black">
+      <header className="max-w-7xl mx-auto text-center border-b-2 border-black pb-2.5 mb-3">
+        <h1 className="text-2xl sm:text-4xl font-black tracking-tighter uppercase">
           The Trophy Case
         </h1>
-        <p className="text-xs sm:text-sm font-bold text-stone-700 mt-1 uppercase tracking-wider">
-          W League Hardware, Reigning Champions &amp; All-Time Winners With Season Stat Lines
-        </p>
       </header>
 
       {/* Visible Season Filter Bar */}

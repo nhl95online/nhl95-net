@@ -25,7 +25,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="bg-[#f4f1ea] text-black font-serif min-h-screen w-full overflow-x-hidden antialiased">
         <CoachAuthProvider>
           <Navbar />
-          <main className="w-full py-2 sm:py-4 md:py-5 pb-12 sm:pb-12 px-2 sm:px-4 md:px-6 lg:px-8 xl:px-10">
+          <main className="w-full py-1.5 sm:py-2 pb-12 px-2 sm:px-4 lg:px-6">
             {children}
           </main>
           <Nhl95Ticker className="fixed bottom-0 left-0 right-0 z-40" />

@@ -2251,26 +2251,23 @@ export default function RecordsPage() {
   const leagueName = activeLeagueObj.name || `${selectedLeague} League`;
 
   return (
-    <div className="min-h-screen bg-[#f4f1ea] text-black font-serif p-4 sm:p-8">
+    <div className="min-h-screen bg-[#f4f1ea] text-black font-serif pb-8">
 
       {/* 1. Header & League Switcher */}
-      <header className="border-b-4 border-black pb-6 mb-6">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <header className="border-b-2 border-black pb-3 mb-3">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
           <div>
-            <div className="flex items-center gap-3">
-              <h1 className="text-3xl sm:text-5xl font-black uppercase tracking-tighter">
+            <div className="flex items-center gap-2.5">
+              <h1 className="text-2xl sm:text-3xl font-black uppercase tracking-tighter">
                 League Record Book
               </h1>
-              <span className="bg-black text-white px-2.5 py-0.5 text-xs font-black uppercase rounded">
+              <span className="bg-black text-white px-2 py-0.5 text-[11px] font-black uppercase rounded">
                 {selectedLeague === 'ALL' ? 'ALL-TIME' : `${selectedLeague} LEAGUE`}
               </span>
-            </div>
-            <p className="text-xs font-bold uppercase italic text-gray-700 mt-1">
-              Official Historical Gazette Record Archive & All-Time Top 10 Leaderboards{' '}
-              <a href="#team-records" className="not-italic ml-1 bg-black text-yellow-400 px-2 py-0.5 border border-black hover:bg-neutral-800">
+              <a href="#team-records" className="text-[11px] font-bold uppercase bg-black text-yellow-400 px-2 py-0.5 border border-black hover:bg-neutral-800">
                 Team Records ↓
               </a>
-            </p>
+            </div>
           </div>
 
           {/* League Selector Tabs with League Logos */}

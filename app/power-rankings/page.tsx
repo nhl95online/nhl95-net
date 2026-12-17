@@ -997,46 +997,27 @@ export default function PowerRankingsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f4f1ea] text-black font-serif p-2 sm:p-6 md:p-8">
+    <div className="min-h-screen bg-[#f4f1ea] text-black font-serif pb-8">
       <div className="max-w-6xl mx-auto">
-        {/* Masthead Header */}
-        <header className="border-b-4 border-black pb-4 mb-5 text-center">
-          <div className="inline-flex items-center gap-2 bg-black text-white px-3 py-1 text-[10px] sm:text-xs font-sans font-black uppercase tracking-widest mb-2 border border-black">
-            <Flame className="w-3.5 h-3.5 text-amber-400" />
-            <span>NHL95 Gazette Weekly Roast & Power Poll</span>
-          </div>
-          <h1 className="text-3xl sm:text-5xl md:text-6xl font-black uppercase tracking-tighter">
+        {/* Compact Header */}
+        <header className="border-b-2 border-black pb-2.5 mb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <h1 className="text-2xl sm:text-3xl font-black uppercase tracking-tight leading-none">
             Power Rankings
           </h1>
-          <p className="text-xs sm:text-sm italic text-neutral-700 mt-1">
-            Official Coach &amp; Club Inspection — Updated Every 2nd Day at 8:00 AM ET
-          </p>
-
-          {/* Formula Banner */}
-          <div className="mt-3 max-w-3xl mx-auto bg-black text-white border-2 border-black px-3 py-2 font-sans">
-            <div className="text-[10px] sm:text-xs font-black tracking-widest uppercase text-amber-400">
-              SEASON STANDING 60% · RECENT RECORD 20% · GOAL DIFF 10% · STREAK 10%
-            </div>
-            <div className="text-[9px] sm:text-[10px] font-bold tracking-wider uppercase text-emerald-400 mt-0.5">
-              ★ PLAYOFF TEAMS (TOP {playoffCutoffCount}) RECEIVE AUTOMATIC BOOST ABOVE NON-PLAYOFF TEAMS ★
-            </div>
-          </div>
-
-          {/* Edition Status Strip */}
-          <div className="mt-3 flex flex-wrap items-center justify-center gap-2 sm:gap-4 text-[11px] sm:text-xs font-sans font-bold uppercase tracking-wider">
-            <span className="bg-black text-white px-3 py-1 border border-black flex items-center gap-1.5">
-              <Calendar className="w-3.5 h-3.5 text-amber-400" />
-              <span>EDITION: {editionInfo.editionDisplay}</span>
+          <div className="flex flex-wrap items-center gap-2 text-[10px] sm:text-[11px] font-sans font-bold uppercase tracking-wider">
+            <span className="bg-black text-white px-2.5 py-1 border border-black flex items-center gap-1.5">
+              <Calendar className="w-3 h-3 text-amber-400" />
+              <span>Edition: {editionInfo.editionDisplay}</span>
             </span>
-            <span className="bg-amber-400/30 text-black px-3 py-1 border border-black flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-amber-800" />
-              <span>NEXT AUTO-UPDATE: {editionInfo.nextEditionDisplay} (8:00 AM ET)</span>
+            <span className="bg-amber-400/30 text-black px-2.5 py-1 border border-black flex items-center gap-1.5">
+              <Sparkles className="w-3 h-3 text-amber-800" />
+              <span>Next: {editionInfo.nextEditionDisplay}</span>
             </span>
           </div>
         </header>
 
         {/* Controls Bar: League Filter, Season Dropdown, Search */}
-        <div className="bg-[#ece8de] border border-black/20 p-3 mb-6 shadow-xs flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 font-sans">
+        <div className="bg-[#ece8de] border border-black/20 p-2.5 mb-3 shadow-xs flex flex-col md:flex-row items-stretch md:items-center justify-between gap-2.5 font-sans">
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex items-center border border-black bg-white">
               {['ALL', 'W', 'Q', 'O', 'V', 'G'].map((type) => (
