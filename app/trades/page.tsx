@@ -223,12 +223,12 @@ const CURRENT_LEAGUES_CONFIG = [
   { 
     id: 'W', 
     name: 'W League', 
-    currentSeasonName: 'W18 (2013)', 
-    seasonYear: 2013, 
-    ratingSourceYear: 2012, // Prior season ratings baseline
-    seasonId: 40, 
+    currentSeasonName: 'W19 (2014)', 
+    seasonYear: 2014, 
+    ratingSourceYear: 2014, // W19 (2014) ratings baseline
+    seasonId: 41, 
     prefix: 'W', 
-    futureDraftYears: [2014, 2015, 2016], 
+    futureDraftYears: [2015, 2016, 2017], 
     draftRounds: ['1st', '2nd'],
     accentColor: 'emerald',
     badgeText: 'Active Season',
@@ -238,12 +238,12 @@ const CURRENT_LEAGUES_CONFIG = [
   { 
     id: 'O', 
     name: 'Original 6', 
-    currentSeasonName: 'O01 (1927)', 
-    seasonYear: 1927, 
-    ratingSourceYear: 1926, // Prior season ratings baseline
-    seasonId: 'O01', 
+    currentSeasonName: 'O02 (1928)', 
+    seasonYear: 1928, 
+    ratingSourceYear: 1928, // O02 (1928) ratings baseline
+    seasonId: 'O02', 
     prefix: 'O', 
-    futureDraftYears: [1928, 1929, 1930], 
+    futureDraftYears: [1929, 1930, 1931], 
     draftRounds: ['1st', '2nd', '3rd'],
     accentColor: 'amber',
     badgeText: 'Classic Era',
@@ -462,7 +462,7 @@ export default function TradesPage() {
   // 2. Draft Pick Generator: strictly future seasons ONLY, synced with standings draft order & confirmed trades
   const generateLeagueDraftPicks = (tId: string, leagueType: 'W' | 'O' | 'Q' | 'V'): PickAsset[] => {
     const config = CURRENT_LEAGUES_CONFIG.find(c => c.id === leagueType);
-    const futureYears = config?.futureDraftYears || [2014, 2015, 2016];
+    const futureYears = config?.futureDraftYears || [2015, 2016, 2017];
     const rounds = config?.draftRounds || ['1st', '2nd'];
 
     const targetTeam = leagueTeams.find(t => String(t.team_id) === String(tId));
@@ -599,7 +599,7 @@ export default function TradesPage() {
                       logo_url: t.logo_url || '',
                       coach_id: t.coach_id,
                       coach_name: t.coach_name,
-                      league_id: 'O01',
+                      league_id: 'O02',
                     },
                     coachMap
                   )
@@ -730,8 +730,8 @@ export default function TradesPage() {
 
       const matchedConfig = CURRENT_LEAGUES_CONFIG.find(c => c.id === simLeague);
       // Prior season ratings baseline (e.g. 2012 for 2013 season, 1926 for 1927, 1997 for 1998, 1916 for 1917)
-      const targetPriorRatingYear = matchedConfig?.ratingSourceYear || 2012;
-      const targetSeasonYear = matchedConfig?.seasonYear || 2013;
+      const targetPriorRatingYear = matchedConfig?.ratingSourceYear || 2014;
+      const targetSeasonYear = matchedConfig?.seasonYear || 2014;
       const matchedTeam = leagueTeams.find(t => String(t.team_id) === String(tId));
       const teamName = matchedTeam?.team_name || '';
       const abbr = matchedTeam?.abbreviation || '';
