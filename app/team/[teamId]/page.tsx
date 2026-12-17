@@ -308,14 +308,47 @@ function TeamPageContent({ teamId }: { teamId: string }) {
       setLoading(true);
 
       try {
-        // A. Team Metadata for active season
-        let { data: teamData } = await supabase
-          .from('league_teams')
-          .select('*')
-          .eq('team_id', teamId)
-          .eq('league_id', selectedSeason)
-          .maybeSingle();
+        const sIdNum = Number(selectedSeason);
+        const tIdNum = Number(teamId);
 
+        // Fetch team metadata, roster, player stats, schedule, gamestats, and current standing in parallel
+        const [teamRes, rosterRes, statsRes, schedRes, gamestatsRes, currentStandWrap] = await Promise.all([
+          supabase
+            .from('league_teams')
+            .select('*')
+            .eq('team_id', teamId)
+            .eq('league_id', selectedSeason)
+            .maybeSingle(),
+          supabase
+            .from('league_rosters')
+            .select('*')
+            .eq('team_id', tIdNum)
+            .eq('league_id', sIdNum),
+          supabase
+            .from('api_stats_with_names')
+            .select('*')
+            .eq('league_id', sIdNum),
+          supabase
+            .from('league_schedule')
+            .select('game_id, league_id, home_team_id, away_team_id, home_score, away_score, game_meta, played')
+            .eq('league_id', sIdNum)
+            .or(`home_team_id.eq.${teamId},away_team_id.eq.${teamId}`)
+            .order('game_id', { ascending: true }),
+          supabase
+            .from('league_gamestats')
+            .select('game_id, league_id, home_team_id, away_team_id, home_score, away_score, game_meta, game_length, home_stats, away_stats')
+            .eq('league_id', sIdNum)
+            .or(`home_team_id.eq.${teamId},away_team_id.eq.${teamId}`)
+            .order('game_id', { ascending: true }),
+          supabase
+            .from('league_standings')
+            .select('season_id, team_id, gp, w, l, t, otl, pts, gf, ga, gd')
+            .eq('team_id', tIdNum)
+            .eq('season_id', sIdNum)
+            .maybeSingle()
+        ]);
+
+        let teamData = teamRes.data;
         if (!teamData) {
           const fallback = await supabase
             .from('league_teams')
@@ -364,38 +397,8 @@ function TeamPageContent({ teamId }: { teamId: string }) {
           setCoachName(resolvedCoachName);
         }
 
-        // B. Roster for this team in the selected season
-        const { data: rosterData } = await supabase
-          .from('league_rosters')
-          .select('*')
-          .eq('team_id', Number(teamId))
-          .eq('league_id', Number(selectedSeason));
-
-        setRoster(rosterData || []);
-
-        // C. Player Stats for this season
-        const { data: statsData } = await supabase
-          .from('api_stats_with_names')
-          .select('*')
-          .eq('league_id', Number(selectedSeason));
-
-        setPlayerStats(statsData || []);
-
-        // D. Schedule & Gamestats for this team in the selected season
-        const [schedRes, gamestatsRes] = await Promise.all([
-          supabase
-            .from('league_schedule')
-            .select('*')
-            .eq('league_id', Number(selectedSeason))
-            .or(`home_team_id.eq.${teamId},away_team_id.eq.${teamId}`)
-            .order('game_id', { ascending: true }),
-          supabase
-            .from('league_gamestats')
-            .select('*')
-            .eq('league_id', Number(selectedSeason))
-            .or(`home_team_id.eq.${teamId},away_team_id.eq.${teamId}`)
-            .order('game_id', { ascending: true })
-        ]);
+        setRoster(rosterRes.data || []);
+        setPlayerStats(statsRes.data || []);
 
         const scheduleList = schedRes.data || [];
         const gamestatsList = gamestatsRes.data || [];
@@ -477,14 +480,7 @@ function TeamPageContent({ teamId }: { teamId: string }) {
         setScheduleGames(mergedGames.sort((a: any, b: any) => Number(a.game_id) - Number(b.game_id)));
 
         // E. Standings for Current Season for this specific team
-        const { data: currentStandRes } = await supabase
-          .from('league_standings')
-          .select('*')
-          .eq('team_id', Number(teamId))
-          .eq('season_id', Number(selectedSeason))
-          .maybeSingle();
-
-        setCurrentStanding(currentStandRes || null);
+        setCurrentStanding(currentStandWrap.data || null);
 
         // F. FETCH ALL SEASONS FOR THIS COACH (ACROSS ALL TEAMS)
         let coachTeamsList: any[] = [];
@@ -514,7 +510,7 @@ function TeamPageContent({ teamId }: { teamId: string }) {
 
         const { data: coachAllStandingsData } = await supabase
           .from('league_standings')
-          .select('*')
+          .select('season_id, team_id, gp, w, l, t, otl, pts, gf, ga, gd')
           .in('team_id', coachTeamIds);
 
         const mappedCoachStandings = (coachAllStandingsData || []).map((s: any) => {
@@ -1049,7 +1045,7 @@ function TeamPageContent({ teamId }: { teamId: string }) {
       {/* 1. Compact Header Banner with Grouped Coach Franchises (themed with team colors) */}
       <header className="border-b-4 pb-4 mb-4" style={{ borderColor: themeSecondary }}>
         <div
-          className="flex flex-col md:flex-row items-start md:items-center justify-between gap-3 p-3 sm:p-4 border-2 border-black shadow-[3px_3px_0px_rgba(0,0,0,1)]"
+          className="flex flex-col md:flex-row items-start md:items-center justify-between gap-3 p-3 sm:p-4 border border-black/20 shadow-xs"
           style={{
             background: `linear-gradient(135deg, ${themePrimary} 0%, ${themePrimary} 62%, ${themeSecondary} 62%, ${themeSecondary} 68%, ${themePrimary} 68%)`,
             color: themeText,
@@ -1100,7 +1096,7 @@ function TeamPageContent({ teamId }: { teamId: string }) {
 
         {/* Coach Profile Summary & Grouped Controlled Franchises (Not Broken Down by Season) */}
         <div
-          className="mt-3 bg-[#fdfaf5] border-2 border-black border-l-8 p-2.5 sm:p-3 shadow-[3px_3px_0px_rgba(0,0,0,1)] font-sans space-y-2.5"
+          className="mt-3 bg-[#fdfaf5] border border-black/20 border-l-8 p-2.5 sm:p-3 shadow-xs font-sans space-y-2.5"
           style={{ borderLeftColor: themePrimary }}
         >
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/15 pb-2">
@@ -1261,8 +1257,8 @@ function TeamPageContent({ teamId }: { teamId: string }) {
 
           {/* Coach Career Milestones & Optional Historical Season Breakdown */}
           {coachCareerRecords && (
-            <div className="bg-white border-2 border-black p-4 shadow-[3px_3px_0px_rgba(0,0,0,1)]">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-black pb-2 mb-3">
+            <div className="bg-white border border-black/20 p-4 shadow-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/15 pb-2 mb-3">
                 <h2 className="text-lg font-black uppercase tracking-tight">
                   {coachName} &mdash; Single-Season Career Highs &amp; Archive
                 </h2>

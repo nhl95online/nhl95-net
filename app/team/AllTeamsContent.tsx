@@ -193,12 +193,15 @@ export default function AllTeamsContent() {
       try {
         const [seasonsRes, teamsRes, coachesRes, standingsRes, statsRes, schedRes] = await Promise.all([
           supabase.from('leagues').select('league_id, league_name').order('league_id', { ascending: false }),
-          supabase.from('league_teams').select('*').order('league_id', { ascending: false }),
-          supabase.from('league_coaches').select('coach_id, coach_name'),
-          supabase.from('league_standings').select('*'),
+          supabase.from('league_teams').select('*').order('league_id', { ascending: false }).range(0, 4999),
+          supabase.from('league_coaches').select('coach_id, coach_name').range(0, 999),
+          supabase
+            .from('league_standings')
+            .select('season_id, team_id, gp, w, l, t, otl, pts, gf, ga, gd')
+            .range(0, 4999),
           supabase
             .from('league_gamestats')
-            .select('game_id, home_score, away_score, game_meta, league_id, home_team_id, away_team_id, home_stats, away_stats')
+            .select('game_id, home_score, away_score, game_meta, league_id, home_team_id, away_team_id')
             .order('game_id', { ascending: false })
             .range(0, 4999),
           supabase
@@ -730,9 +733,9 @@ export default function AllTeamsContent() {
               setActiveTab('directory');
               router.push('/team');
             }}
-            className={`font-black border-2 border-black px-3.5 py-1.5 text-xs uppercase transition cursor-pointer flex items-center gap-1.5 ${
+            className={`font-black border border-black/25 px-3.5 py-1.5 text-xs uppercase transition cursor-pointer flex items-center gap-1.5 ${
               activeTab === 'directory'
-                ? 'bg-black text-white shadow-[2px_2px_0px_rgba(0,0,0,1)]'
+                ? 'bg-black text-white border-black shadow-xs'
                 : 'bg-white text-black hover:bg-neutral-100'
             }`}
           >
@@ -746,9 +749,9 @@ export default function AllTeamsContent() {
               setActiveTab('rosters');
               router.push('/team?tab=rosters');
             }}
-            className={`font-black border-2 border-black px-3.5 py-1.5 text-xs uppercase transition cursor-pointer flex items-center gap-1.5 ${
+            className={`font-black border border-black/25 px-3.5 py-1.5 text-xs uppercase transition cursor-pointer flex items-center gap-1.5 ${
               activeTab === 'rosters'
-                ? 'bg-black text-white shadow-[2px_2px_0px_rgba(0,0,0,1)]'
+                ? 'bg-black text-white border-black shadow-xs'
                 : 'bg-emerald-50 text-emerald-950 hover:bg-emerald-100'
             }`}
           >
@@ -762,9 +765,9 @@ export default function AllTeamsContent() {
               setActiveTab('coach');
               router.push('/team?tab=coach');
             }}
-            className={`font-black border-2 border-black px-3.5 py-1.5 text-xs uppercase transition cursor-pointer flex items-center gap-1.5 ${
+            className={`font-black border border-black/25 px-3.5 py-1.5 text-xs uppercase transition cursor-pointer flex items-center gap-1.5 ${
               activeTab === 'coach'
-                ? 'bg-black text-white shadow-[2px_2px_0px_rgba(0,0,0,1)]'
+                ? 'bg-black text-white border-black shadow-xs'
                 : 'bg-amber-50 text-amber-950 hover:bg-amber-100'
             }`}
           >
@@ -790,10 +793,10 @@ export default function AllTeamsContent() {
         /* TAB 1: DETAILED LEAGUE DIRECTORY (Grouped by Franchise & Coach, not broken down by season) */
         <div className="space-y-4">
           {/* Compact Control & Summary Bar */}
-          <div className="bg-[#fdfaf5] border-2 border-black p-2.5 sm:p-3 shadow-[3px_3px_0px_rgba(0,0,0,1)] flex flex-wrap items-center justify-between gap-3 font-sans">
+          <div className="bg-[#fdfaf5] border border-black/20 p-2.5 sm:p-3 shadow-xs flex flex-wrap items-center justify-between gap-3 font-sans">
             <div className="flex flex-wrap items-center gap-2">
               {/* League Type Filter Buttons */}
-              <div className="flex items-center gap-1 bg-white border-2 border-black p-0.5">
+              <div className="flex items-center gap-1 bg-white border border-black/20 p-0.5">
                 <button
                   type="button"
                   onClick={() => setSelectedLeagueType('ALL')}
@@ -912,13 +915,13 @@ function DetailedFranchiseCard({ franchise }: { franchise: ConsolidatedFranchise
   }, [franchise.sisterTeams, franchise.key]);
 
   return (
-    <div className="border-2 border-black bg-[#fdfaf5] shadow-[3px_3px_0px_rgba(0,0,0,1)] p-3.5 flex flex-col justify-between hover:bg-white transition duration-150 font-sans">
+    <div className="border border-black/20 bg-[#fdfaf5] shadow-xs p-3.5 flex flex-col justify-between hover:bg-white transition duration-150 font-sans">
       <div>
         {/* 1. Top Header: Team Logo + Team Name + League Badge + Seasons Count */}
-        <div className="flex items-start gap-3 border-b-2 border-black pb-2.5 mb-2.5">
+        <div className="flex items-start gap-3 border-b border-black/15 pb-2.5 mb-2.5">
           <Link
             href={teamLink}
-            className="w-14 h-14 shrink-0 flex items-center justify-center bg-white border-2 border-black p-1 shadow-2xs"
+            className="w-14 h-14 shrink-0 flex items-center justify-center bg-white border border-black/20 p-1"
           >
             {franchise.logo_url && !imgError ? (
               <img
@@ -995,7 +998,7 @@ function DetailedFranchiseCard({ franchise }: { franchise: ConsolidatedFranchise
 
         {/* 2. Detailed Statistical Breakdown Grid (6 Metrics) */}
         <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5 font-mono text-xs mb-2.5">
-          <div className="bg-white border border-black p-1.5 text-center">
+          <div className="bg-white border border-black/15 p-1.5 text-center">
             <div className="text-[9px] text-neutral-500 uppercase font-bold">ALL-TIME REC</div>
             <div className="font-black text-black text-xs mt-0.5 whitespace-nowrap">
               {franchise.allTimeRecord.w}-{franchise.allTimeRecord.l}-{franchise.allTimeRecord.t}
@@ -1004,7 +1007,7 @@ function DetailedFranchiseCard({ franchise }: { franchise: ConsolidatedFranchise
             <div className="text-[9px] text-neutral-500">{franchise.allTimeRecord.gp} GP</div>
           </div>
 
-          <div className="bg-white border border-black p-1.5 text-center">
+          <div className="bg-white border border-black/15 p-1.5 text-center">
             <div className="text-[9px] text-neutral-500 uppercase font-bold">POINTS &amp; WIN%</div>
             <div className="font-black text-blue-900 text-xs mt-0.5">
               {franchise.allTimeRecord.pts} PTS
@@ -1012,7 +1015,7 @@ function DetailedFranchiseCard({ franchise }: { franchise: ConsolidatedFranchise
             <div className="text-[9px] font-bold text-emerald-800">{franchise.allTimeRecord.winPct}% W</div>
           </div>
 
-          <div className="bg-white border border-black p-1.5 text-center">
+          <div className="bg-white border border-black/15 p-1.5 text-center">
             <div className="text-[9px] text-neutral-500 uppercase font-bold">GOALS (GF-GA)</div>
             <div className="font-black text-black text-xs mt-0.5 whitespace-nowrap">
               {franchise.allTimeRecord.gf}&ndash;{franchise.allTimeRecord.ga}
@@ -1026,7 +1029,7 @@ function DetailedFranchiseCard({ franchise }: { franchise: ConsolidatedFranchise
             </div>
           </div>
 
-          <div className="bg-white border border-black p-1.5 text-center">
+          <div className="bg-white border border-black/15 p-1.5 text-center">
             <div className="text-[9px] text-neutral-500 uppercase font-bold">GPG / GAA</div>
             <div className="font-black text-black text-xs mt-0.5">
               {franchise.allTimeRecord.gpg.toFixed(2)}
@@ -1034,7 +1037,7 @@ function DetailedFranchiseCard({ franchise }: { franchise: ConsolidatedFranchise
             <div className="text-[9px] text-neutral-500">{franchise.allTimeRecord.gaa.toFixed(2)} GAA</div>
           </div>
 
-          <div className="bg-white border border-black p-1.5 text-center">
+          <div className="bg-white border border-black/15 p-1.5 text-center">
             <div className="text-[9px] text-neutral-500 uppercase font-bold">
               LATEST ({franchise.latest_season_badge})
             </div>
