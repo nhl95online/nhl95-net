@@ -839,11 +839,12 @@ export default function NewspaperPage() {
       }
 
       // Parallel fetch with individual catches so missing views never break Promise.all
-      const [statsRes, masterRes, rosterRes, teamsRes] = await Promise.all([
+      const [statsRes, masterRes, rosterRes, teamsRes, scoringRes] = await Promise.all([
         supabase.from('api_stats_with_names').select('*').eq('league_id', sId).then(r => r, () => ({ data: null, error: null })),
         supabase.from('league_player_stats_master').select('*').eq('league_id', sId).then(r => r, () => ({ data: null, error: null })),
         supabase.from('league_rosters').select('player_id, player_name, pos, is_rookie, team_id').eq('league_id', sId).then(r => r, () => ({ data: null, error: null })),
-        supabase.from('league_teams').select('team_id, team_name, abbreviation, logo_url').eq('league_id', sId).then(r => r, () => ({ data: null, error: null }))
+        supabase.from('league_teams').select('team_id, team_name, abbreviation, logo_url').eq('league_id', sId).then(r => r, () => ({ data: null, error: null })),
+        supabase.from('league_scoring').select('game_id, team_id, scorer_id, scorer, assist1_id, assist1, assist2_id, assist2, way').eq('league_id', sId).then(r => r, () => ({ data: null, error: null }))
       ]);
 
       const regPlayerIds = Array.from(new Set([
@@ -917,6 +918,40 @@ export default function NewspaperPage() {
           masterData = fallbackMaster.data;
         }
       }
+
+      // Tally PPG, SHG, PP PTS, SH PTS per player from league_scoring
+      const regSpecialByPlayer = new Map<string, { ppg: number; shg: number; ppp: number; shp: number }>();
+      const bumpRegSpecial = (pKey: string, field: 'ppg' | 'shg' | 'ppp' | 'shp') => {
+        if (!pKey) return;
+        const cur = regSpecialByPlayer.get(pKey) || { ppg: 0, shg: 0, ppp: 0, shp: 0 };
+        cur[field] += 1;
+        regSpecialByPlayer.set(pKey, cur);
+      };
+      (scoringRes.data || []).forEach((sc: any) => {
+        const way = String(sc.way || 'EV').trim().toUpperCase();
+        const isPP = way.startsWith('PP');
+        const isSH = way.startsWith('SH');
+        if (!isPP && !isSH) return;
+
+        const addKeys = (idVal: any, nameVal: any, teamIdVal: any, fields: Array<'ppg' | 'shg' | 'ppp' | 'shp'>) => {
+          const idStr = idVal && String(idVal) !== '1' && String(idVal) !== '0' ? `ID_${idVal}` : '';
+          const normStr = nameVal && nameVal !== '--' ? `NM_${normalizeName(String(nameVal))}_${teamIdVal || ''}` : '';
+          fields.forEach((f) => {
+            if (idStr) bumpRegSpecial(idStr, f);
+            else if (normStr) bumpRegSpecial(normStr, f);
+          });
+        };
+
+        if (sc.scorer_id || sc.scorer) {
+          addKeys(sc.scorer_id, sc.scorer, sc.team_id, isPP ? ['ppg', 'ppp'] : ['shg', 'shp']);
+        }
+        if (sc.assist1_id || sc.assist1) {
+          addKeys(sc.assist1_id, sc.assist1, sc.team_id, [isPP ? 'ppp' : 'shp']);
+        }
+        if (sc.assist2_id || sc.assist2) {
+          addKeys(sc.assist2_id, sc.assist2, sc.team_id, [isPP ? 'ppp' : 'shp']);
+        }
+      });
 
       // Aggregate stats from league_player_stats_master if available
       const masterAggregatedMap = new Map<string, any>();
@@ -1014,9 +1049,23 @@ export default function NewspaperPage() {
         const sv = p.saves || 0;
         const ga = p.goals_against || 0;
         const gp = p.gp || 0;
+        const sp = (!p.pos_played || p.pos_played !== 'G')
+          ? (
+              (p.player_id && String(p.player_id) !== '1' ? regSpecialByPlayer.get(`ID_${p.player_id}`) : null) ||
+              regSpecialByPlayer.get(`NM_${normalizeName(p.player_name)}_${p.team_id || ''}`)
+            )
+          : null;
+        const finalPpg = Math.max(p.ppg || 0, sp?.ppg || 0);
+        const finalShg = Math.max(p.shg || 0, sp?.shg || 0);
+        const finalPpp = Math.max(p.pp_points || 0, sp?.ppp || 0);
+        const finalShp = Math.max(p.sh_points || 0, sp?.shp || 0);
 
         masterList.push({
           ...p,
+          ppg: finalPpg,
+          shg: finalShg,
+          pp_points: finalPpp,
+          sh_points: finalShp,
           toi_minutes: formatSecondsToMMSS(p.toi_seconds),
           sv_pct: sa > 0 ? Number((sv / sa).toFixed(3)) : 0,
           gaa: gp > 0 ? Number((ga / gp).toFixed(2)) : 0,
