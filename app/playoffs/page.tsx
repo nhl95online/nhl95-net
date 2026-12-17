@@ -87,7 +87,24 @@ export interface PlayoffMatch {
   home_team?: PlayoffTeam | null;
   away_team?: PlayoffTeam | null;
   results?: SeriesGameResult[];
+  homeSeriesProb?: number;
+  awaySeriesProb?: number;
 }
+
+const calcSeriesWinProb = (pGame: number, homeWins: number, awayWins: number, winsNeeded = 4): number => {
+  const p = Math.max(0.05, Math.min(0.95, pGame));
+  const memo = new Map<string, number>();
+  const dp = (hw: number, aw: number): number => {
+    if (hw >= winsNeeded) return 1;
+    if (aw >= winsNeeded) return 0;
+    const k = `${hw}:${aw}`;
+    if (memo.has(k)) return memo.get(k)!;
+    const val = p * dp(hw + 1, aw) + (1 - p) * dp(hw, aw + 1);
+    memo.set(k, val);
+    return val;
+  };
+  return Math.round(dp(homeWins, awayWins) * 100);
+};
 
 export const getSeriesDetails = (match: PlayoffMatch | null | undefined) => {
   if (!match) {
@@ -359,7 +376,7 @@ const ModernMatchupCard = ({
                       }
                       onError={handleHomeImgError}
                     />
-                    {showCoach && homeCoach && (
+                    {showCoach && homeCoach ? (
                       <span
                         title={homeCoach}
                         className={`text-[10px] truncate font-mono leading-none text-right ${
@@ -368,18 +385,26 @@ const ModernMatchupCard = ({
                       >
                         {homeCoach}
                       </span>
-                    )}
+                    ) : (!series.isComplete && match.homeSeriesProb !== undefined && match.home_team && match.away_team && (
+                      <span className="text-[9px] font-mono font-bold text-sky-700 bg-sky-50 px-1 rounded shrink-0">
+                        {match.homeSeriesProb}%
+                      </span>
+                    ))}
                   </>
                 ) : (
                   <div className="flex items-center justify-between gap-1 w-full overflow-hidden">
                     <span className={`text-[11px] truncate font-sans leading-none ${isHomeSeriesWinner ? 'font-bold text-neutral-950' : 'font-medium text-neutral-800'}`}>
                       {homeName}
                     </span>
-                    {showCoach && homeCoach && (
+                    {showCoach && homeCoach ? (
                       <span className="text-[9px] font-mono font-semibold text-neutral-500 truncate shrink-0 max-w-[54px]">
                         {homeCoach}
                       </span>
-                    )}
+                    ) : (!series.isComplete && match.homeSeriesProb !== undefined && match.home_team && match.away_team && (
+                      <span className="text-[9px] font-mono font-bold text-sky-700 bg-sky-50 px-1 rounded shrink-0">
+                        {match.homeSeriesProb}%
+                      </span>
+                    ))}
                   </div>
                 )}
               </div>
@@ -518,10 +543,12 @@ const ModernMatchupCard = ({
 const SeriesModal = ({
   match,
   label,
+  regGames = [],
   onClose
 }: {
   match: PlayoffMatch | null;
   label: string;
+  regGames?: any[];
   onClose: () => void;
 }) => {
   if (!match) return null;
@@ -1019,6 +1046,83 @@ const SeriesModal = ({
         <div className="flex-1 overflow-y-auto p-4 bg-white">
           {activeView === 'overview' && (
             <div className="space-y-4">
+              {/* Series Momentum & Tale of the Tape */}
+              {(() => {
+                const hId = Number(match.home_team_id || 0);
+                const aId = Number(match.away_team_id || 0);
+                let hRegW = 0, aRegW = 0, regT = 0;
+                (regGames || []).forEach((rg: any) => {
+                  const rh = Number(rg.home_team_id);
+                  const ra = Number(rg.away_team_id);
+                  if (!((rh === hId && ra === aId) || (rh === aId && ra === hId))) return;
+                  const hs = Number(rg.home_score ?? 0);
+                  const as = Number(rg.away_score ?? 0);
+                  if (hs === as) regT++;
+                  else if ((rh === hId && hs > as) || (ra === hId && as > hs)) hRegW++;
+                  else aRegW++;
+                });
+
+                let hGoals = 0, aGoals = 0, hShots = 0, aShots = 0, hPPg = 0, hPPa = 0, aPPg = 0, aPPa = 0;
+                games.forEach((g: any) => {
+                  const hsObj = typeof g.home_stats === 'string' ? JSON.parse(g.home_stats || '{}') : (g.home_stats || {});
+                  const asObj = typeof g.away_stats === 'string' ? JSON.parse(g.away_stats || '{}') : (g.away_stats || {});
+                  const homeIsParentHome = Number(g.home_team_id) === hId;
+                  const hg = Number(g.home_score ?? 0);
+                  const ag = Number(g.away_score ?? 0);
+                  const hs = Number(hsObj.home_shots || 0);
+                  const as = Number(asObj.away_shots || 0);
+                  const hppg = Number(hsObj.home_pp_goals || 0);
+                  const hppa = Number(hsObj.home_pp_opps || 0);
+                  const appg = Number(asObj.away_pp_goals || 0);
+                  const appa = Number(asObj.away_pp_opps || 0);
+                  if (homeIsParentHome) {
+                    hGoals += hg; aGoals += ag; hShots += hs; aShots += as;
+                    hPPg += hppg; hPPa += hppa; aPPg += appg; aPPa += appa;
+                  } else {
+                    hGoals += ag; aGoals += hg; hShots += as; aShots += hs;
+                    hPPg += appg; hPPa += appa; aPPg += hppg; aPPa += hppa;
+                  }
+                });
+
+                const hPP = hPPa > 0 ? `${((hPPg / hPPa) * 100).toFixed(0)}%` : '0%';
+                const aPP = aPPa > 0 ? `${((aPPg / aPPa) * 100).toFixed(0)}%` : '0%';
+                const hPK = aPPa > 0 ? `${(((aPPa - aPPg) / aPPa) * 100).toFixed(0)}%` : '100%';
+                const aPK = hPPa > 0 ? `${(((hPPa - hPPg) / hPPa) * 100).toFixed(0)}%` : '100%';
+
+                return (
+                  <div className="bg-slate-50 border border-slate-200 rounded-lg p-3">
+                    <div className="text-[10px] font-black uppercase tracking-widest text-slate-500 mb-2 flex items-center justify-between">
+                      <span>Series Tale of the Tape</span>
+                      {!series.isComplete && match.homeSeriesProb !== undefined && (
+                        <span className="text-sky-700 font-mono">
+                          Series Odds: {home?.abbreviation || 'HOM'} {match.homeSeriesProb}% • {away?.abbreviation || 'AWY'} {match.awaySeriesProb ?? (100 - match.homeSeriesProb)}%
+                        </span>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-xs font-mono">
+                      <div className="bg-white border border-slate-200 rounded p-2">
+                        <div className="text-[10px] text-slate-400 uppercase">Reg. Season H2H</div>
+                        <div className="font-black text-slate-800 mt-0.5">{hRegW}-{aRegW}-{regT}</div>
+                      </div>
+                      <div className="bg-white border border-slate-200 rounded p-2">
+                        <div className="text-[10px] text-slate-400 uppercase">Series Goals</div>
+                        <div className="font-black text-slate-800 mt-0.5">{hGoals} - {aGoals}</div>
+                      </div>
+                      <div className="bg-white border border-slate-200 rounded p-2">
+                        <div className="text-[10px] text-slate-400 uppercase">Series Shots</div>
+                        <div className="font-black text-slate-800 mt-0.5">{hShots} - {aShots}</div>
+                      </div>
+                      <div className="bg-white border border-slate-200 rounded p-2">
+                        <div className="text-[10px] text-slate-400 uppercase">PP% / PK%</div>
+                        <div className="font-black text-slate-800 mt-0.5 text-[11px]">
+                          {home?.abbreviation || 'H'}: {hPP}/{hPK} • {away?.abbreviation || 'A'}: {aPP}/{aPK}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
+
               <div className="flex items-center justify-between border-b pb-2">
                 <h4 className="text-sm font-bold text-slate-800">
                   Game-by-Game Series Matrix
@@ -1052,6 +1156,11 @@ const SeriesModal = ({
                             G{g.game_number}
                           </span>
                           <span className="font-semibold text-slate-900 text-sm">Game {g.game_number}</span>
+                          {getGameOTStatus(g).isOT && (
+                            <span className="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 font-mono font-black text-[10px]">
+                              {getGameOTStatus(g).label}
+                            </span>
+                          )}
                         </div>
 
                         <div className="flex items-center gap-4">
@@ -1455,6 +1564,10 @@ export default function PlayoffBracket() {
   const [displayMode, setDisplayMode] = useState<CardDisplayMode>('banner-only');
   const [trophyImgFailed, setTrophyImgFailed] = useState<boolean>(false);
   const [isProjectedBracket, setIsProjectedBracket] = useState<boolean>(false);
+  const [seasonRegGames, setSeasonRegGames] = useState<any[]>([]);
+  const [mvpCandidates, setMvpCandidates] = useState<any[]>([]);
+  const [mvpIsProjected, setMvpIsProjected] = useState<boolean>(false);
+  const [clinchingScorer, setClinchingScorer] = useState<string | null>(null);
 
   useEffect(() => {
     const fetchSeasons = async () => {
@@ -1563,7 +1676,8 @@ export default function PlayoffBracket() {
           .order('game_id', { ascending: true }),
         supabase
           .from('league_teams')
-          .select('*'),
+          .select('*')
+          .eq('league_id', leagueId),
         supabase
           .from('league_coaches')
           .select('coach_id, coach_name'),
@@ -1593,6 +1707,7 @@ export default function PlayoffBracket() {
       const regGames = regGamesRes.data || [];
       const regStandings = standingsRes.data || [];
       const leagueMeta = (leagueMetaRes.data && leagueMetaRes.data[0]) || null;
+      setSeasonRegGames(regGames);
 
       const coachesMap = new Map<number, string>();
       allCoaches.forEach((c: any) => {
@@ -2116,7 +2231,169 @@ export default function PlayoffBracket() {
       advanceBracketPair('Conference Finals 2', 'Semi Finals 3', 'Semi Finals 4');
       advanceBracketPair('Finals', 'Conference Finals 1', 'Conference Finals 2');
 
+      // Attach Series Win Probabilities (from regular-season Bayesian PTS% via log5 + DP)
+      const teamRecMap = new Map<number, { pts: number; gp: number }>();
+      regGames.forEach((rg: any) => {
+        const h = Number(rg.home_team_id);
+        const a = Number(rg.away_team_id);
+        const hs = Number(rg.home_score ?? 0);
+        const as = Number(rg.away_score ?? 0);
+        const meta = typeof rg.game_meta === 'string' ? JSON.parse(rg.game_meta || '{}') : (rg.game_meta || {});
+        const isOt = Boolean(meta?.is_ot || rg.is_ot);
+        if (h) {
+          const cur = teamRecMap.get(h) || { pts: 0, gp: 0 };
+          cur.gp += 1;
+          cur.pts += hs > as ? 2 : hs === as || isOt ? 1 : 0;
+          teamRecMap.set(h, cur);
+        }
+        if (a) {
+          const cur = teamRecMap.get(a) || { pts: 0, gp: 0 };
+          cur.gp += 1;
+          cur.pts += as > hs ? 2 : as === hs || isOt ? 1 : 0;
+          teamRecMap.set(a, cur);
+        }
+      });
+      regStandings.forEach((rs: any) => {
+        const tid = Number(rs.team_id);
+        if (tid && !teamRecMap.has(tid) && Number(rs.gp || 0) > 0) {
+          teamRecMap.set(tid, { pts: Number(rs.pts || 0), gp: Number(rs.gp || 0) });
+        }
+      });
+
+      const getTeamStrength = (tid?: number) => {
+        const rec = tid ? teamRecMap.get(Number(tid)) : null;
+        if (!rec || rec.gp === 0) return 0.5;
+        return (rec.pts + 4) / (rec.gp * 2 + 8);
+      };
+
+      compiledMatches.forEach((m) => {
+        if (m.home_team_id && m.away_team_id) {
+          const det = getSeriesDetails(m);
+          const sH = getTeamStrength(m.home_team_id);
+          const sA = getTeamStrength(m.away_team_id);
+          const pH = (sH * (1 - sA)) / (sH * (1 - sA) + sA * (1 - sH));
+          const len = Number(m.series_length || 7);
+          const winsNeeded = Math.ceil(len / 2);
+          const hProb = calcSeriesWinProb(pH, det.homeWins, det.awayWins, winsNeeded);
+          m.homeSeriesProb = hProb;
+          m.awaySeriesProb = 100 - hProb;
+        }
+      });
+
       setMatches(compiledMatches);
+
+      // Fetch Conn Smythe / Playoff MVP candidates + Series-Clinching Goal Scorer
+      try {
+        const poGameIds = rawGames.map((g: any) => Number(g.game_id)).filter((id: number) => !isNaN(id) && id > 0);
+        const usingPlayoffStats = poGameIds.length > 0;
+        setMvpIsProjected(!usingPlayoffStats);
+
+        const [mvpStatsRes, rostersRes] = await Promise.all([
+          usingPlayoffStats
+            ? supabase.from('league_playoff_player_stats_master').select('player_id, team_id, pos_played, goals, assists, gwg, otg, saves, shots_against, goals_against, is_win, toi').in('game_id', poGameIds)
+            : supabase.from('league_player_stats_master').select('player_id, team_id, pos_played, goals, assists, gwg, otg, saves, shots_against, goals_against, is_win, toi').eq('league_id', leagueId),
+          supabase.from('league_rosters').select('player_id, player_name').eq('league_id', leagueId),
+        ]);
+
+        const rosterNameMap = new Map<number, string>();
+        (rostersRes.data || []).forEach((r: any) => {
+          if (r.player_id && r.player_name) rosterNameMap.set(Number(r.player_id), String(r.player_name).trim());
+        });
+
+        const rawMvpRows = mvpStatsRes.data || [];
+        const missingIds = Array.from(new Set(
+          rawMvpRows.map((r: any) => Number(r.player_id)).filter((id: number) => id > 1 && !rosterNameMap.has(id))
+        ));
+        if (missingIds.length > 0) {
+          const { data: dbPlayers } = await supabase.from('league_player_database').select('player_id, player_name').in('player_id', missingIds);
+          (dbPlayers || []).forEach((p: any) => {
+            if (p.player_id && p.player_name) rosterNameMap.set(Number(p.player_id), String(p.player_name).trim());
+          });
+        }
+
+        const agg = new Map<string, any>();
+        rawMvpRows.forEach((r: any) => {
+          const pid = Number(r.player_id);
+          if (!pid || pid <= 1) return;
+          const tid = Number(r.team_id);
+          const isG = String(r.pos_played || '').toUpperCase() === 'G';
+          const key = `${pid}_${tid}`;
+          if (!agg.has(key)) {
+            const tInfo = teamsMap.get(tid);
+            agg.set(key, {
+              player_id: pid,
+              name: rosterNameMap.get(pid) || `Player #${pid}`,
+              teamAbbr: tInfo?.abbreviation || 'TM',
+              isGoalie: isG,
+              gp: 0, g: 0, a: 0, pts: 0, gwg: 0, otg: 0,
+              w: 0, so: 0, sv: 0, sa: 0, ga: 0
+            });
+          }
+          const c = agg.get(key);
+          c.gp += 1;
+          if (isG) {
+            if (r.is_win) c.w += 1;
+            const ga = Number(r.goals_against || 0);
+            const sa = Number(r.shots_against || 0);
+            const sv = Number(r.saves || 0);
+            c.ga += ga;
+            c.sa += sa;
+            c.sv += sv;
+            if (ga === 0 && (sa > 0 || r.is_win)) c.so += 1;
+          } else {
+            const gl = Number(r.goals || 0);
+            const as = Number(r.assists || 0);
+            c.g += gl;
+            c.a += as;
+            c.pts += gl + as;
+            c.gwg += Number(r.gwg || 0);
+            c.otg += Number(r.otg || 0);
+          }
+        });
+
+        const rankedMvp = Array.from(agg.values()).map((p: any) => {
+          if (p.isGoalie) {
+            const svPct = p.sa > 0 ? p.sv / p.sa : 0;
+            const gaa = p.gp > 0 ? p.ga / p.gp : 99;
+            const score = p.w * 4 + p.so * 5 + (svPct >= 0.85 ? (svPct - 0.8) * 30 : 0) - gaa * 0.5;
+            return {
+              ...p,
+              score,
+              statLine: `${p.w}W • ${p.gp > 0 ? gaa.toFixed(2) : '0.00'} GAA${p.so > 0 ? ` • ${p.so} SO` : ''}`
+            };
+          }
+          const score = p.pts * 2 + p.g * 0.5 + p.gwg * 3 + p.otg * 4;
+          return {
+            ...p,
+            score,
+            statLine: `${p.pts} PTS (${p.g}G-${p.a}A)${p.gwg > 0 ? ` • ${p.gwg} GWG` : ''}`
+          };
+        }).filter(p => p.score > 0).sort((a, b) => b.score - a.score).slice(0, 5);
+
+        setMvpCandidates(rankedMvp);
+
+        // Series-clinching goal scorer in Finals
+        const finalsMatch = compiledMatches.find(m => normalizeLabel(m.round_name) === 'finals' || normalizeLabel(m.match_label) === 'finals');
+        const finalsDet = finalsMatch ? getSeriesDetails(finalsMatch) : null;
+        if (finalsMatch && finalsDet?.isComplete && finalsMatch.results && finalsMatch.results.length > 0) {
+          const lastGame = finalsMatch.results[finalsMatch.results.length - 1];
+          const winTid = finalsDet.winner === 'home' ? finalsMatch.home_team_id : finalsMatch.away_team_id;
+          const loserGoals = Number(lastGame.home_team_id) === Number(winTid) ? Number(lastGame.away_score || 0) : Number(lastGame.home_score || 0);
+          const { data: fScoring } = await supabase
+            .from('league_playoff_scoring')
+            .select('scorer, team_id, period, time')
+            .eq('game_id', lastGame.game_id)
+            .order('period', { ascending: true })
+            .order('score_id', { ascending: true });
+          const winGoals = (fScoring || []).filter((s: any) => Number(s.team_id) === Number(winTid));
+          const clincher = winGoals[loserGoals] || winGoals[winGoals.length - 1];
+          setClinchingScorer(clincher?.scorer ? String(clincher.scorer) : null);
+        } else {
+          setClinchingScorer(null);
+        }
+      } catch (mvpErr) {
+        console.error('Error computing MVP / clinching scorer:', mvpErr);
+      }
     } catch (err) {
       console.error("Error loading playoffs:", err);
     }
@@ -2318,6 +2595,83 @@ export default function PlayoffBracket() {
           </div>
         </div>
       </header>
+
+      {/* Champion Banner & Trophy Case + Conn Smythe / Playoff MVP Tracker */}
+      {(championData || mvpCandidates.length > 0 || isProjectedBracket) && (
+        <div className="max-w-[1600px] mx-auto px-4 mb-4 space-y-2.5">
+          {championData && (
+            <div className="bg-gradient-to-r from-amber-50 via-yellow-50 to-amber-50 border border-amber-300 rounded-lg px-4 py-2.5 shadow-xs flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                {cupMeta.trophyUrl && !trophyImgFailed ? (
+                  <img src={cupMeta.trophyUrl} alt={cupMeta.title} className="h-10 w-auto object-contain" />
+                ) : (
+                  <Trophy className="w-8 h-8 text-amber-500" />
+                )}
+                <div>
+                  <div className="text-[10px] font-black uppercase tracking-widest text-amber-800">
+                    {cupMeta.title} Champion
+                  </div>
+                  <div className="flex items-center gap-2 mt-0.5">
+                    {championData.team?.banner_url ? (
+                      <img src={championData.team.banner_url} alt={championData.team.team_name} className="h-6 w-auto object-contain" />
+                    ) : (
+                      <span className="font-black text-base text-slate-900">{championData.team?.team_name}</span>
+                    )}
+                    {championData.team?.coach_name && (
+                      <span className="text-xs font-mono font-bold text-slate-700">
+                        • Coach: {championData.team.coach_name}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+              <div className="flex items-center gap-3 text-xs font-mono">
+                <span className="px-2.5 py-1 rounded bg-emerald-100 text-emerald-800 font-black">
+                  Won Finals {championData.score}
+                </span>
+                {clinchingScorer && (
+                  <span className="px-2.5 py-1 rounded bg-slate-900 text-amber-300 font-bold">
+                    Clinching Goal: {clinchingScorer}
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
+
+          <div className="bg-white border border-slate-200 rounded-lg px-3.5 py-2 shadow-xs flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Award className="w-4 h-4 text-amber-600 shrink-0" />
+              <span className="text-[11px] font-black uppercase tracking-wider text-slate-800">
+                {mvpIsProjected ? 'Projected Bracket & MVP Watch' : 'Conn Smythe / Playoff MVP Tracker'}
+              </span>
+              {isProjectedBracket && (
+                <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-200">
+                  Live Standings Seedings &amp; Series Odds
+                </span>
+              )}
+            </div>
+            {mvpCandidates.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2">
+                {mvpCandidates.map((c, idx) => (
+                  <div
+                    key={`mvp-${c.player_id}-${c.teamAbbr}`}
+                    className={`flex items-center gap-1.5 px-2 py-1 rounded border text-[11px] font-mono ${
+                      idx === 0
+                        ? 'bg-amber-50 border-amber-300 text-amber-950 font-black'
+                        : 'bg-slate-50 border-slate-200 text-slate-700 font-semibold'
+                    }`}
+                  >
+                    <span className="text-[10px] opacity-60">#{idx + 1}</span>
+                    <span className="font-bold">{c.name}</span>
+                    <span className="text-[10px] text-slate-500">({c.teamAbbr})</span>
+                    <span className="text-[10px] text-emerald-700 font-bold">{c.statLine}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Main Bracket Canvas Container */}
       <div className="w-full overflow-x-auto pb-10 px-4 scrollbar-thin">
@@ -2783,6 +3137,7 @@ export default function PlayoffBracket() {
         <SeriesModal
           match={selectedSeries.match}
           label={selectedSeries.label}
+          regGames={seasonRegGames}
           onClose={() => setSelectedSeries(null)}
         />
       )}
