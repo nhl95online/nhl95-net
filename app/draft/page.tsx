@@ -4750,109 +4750,34 @@ export default function DraftPage() {
         {/* ========================================================================= */}
         {/* CLEAN TOP HEADER: Title on Left, Action Buttons & Live Drafts Off to Right */}
         {/* ========================================================================= */}
-        <header className="bg-[#fdfaf5] border-2 border-black border-b-4 px-4 sm:px-6 py-3.5 shadow-[4px_4px_0px_rgba(0,0,0,1)] flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-          {/* Left: Clean Title & Navigation Tab Buttons Below */}
-          <div className="text-left space-y-2 flex-1 min-w-0">
-            <h1 className="text-2xl sm:text-4xl font-black uppercase tracking-tight leading-none">
+        <header className="bg-[#fdfaf5] border border-black/20 px-4 sm:px-5 py-3 shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          {/* Left: Clean Title */}
+          <div className="text-left min-w-0">
+            <h1 className="text-2xl sm:text-3xl font-black uppercase tracking-tight leading-none">
               The War Room - Drafts
             </h1>
-
-            {/* Navigation Buttons Below Title */}
-            <div className="flex items-center gap-2 flex-wrap">
-              <button
-                onClick={() => { setActiveTab('floor'); setShowCapital(false); }}
-                className={`px-3.5 py-1.5 text-xs font-black uppercase border-2 border-black transition-all cursor-pointer flex items-center gap-1.5 ${
-                  activeTab === 'floor' && !showCapital
-                    ? 'bg-black text-white shadow-[2px_2px_0px_rgba(0,0,0,1)]'
-                    : 'bg-white text-black hover:bg-neutral-100'
-                }`}
-              >
-                <Trophy className="w-3.5 h-3.5" />
-                Draft Floor
-              </button>
-
-              <button
-                onClick={() => { setActiveTab('prospects'); setShowCapital(false); }}
-                className={`px-3.5 py-1.5 text-xs font-black uppercase border-2 border-black transition-all cursor-pointer flex items-center gap-1.5 ${
-                  activeTab === 'prospects'
-                    ? 'bg-black text-white shadow-[2px_2px_0px_rgba(0,0,0,1)]'
-                    : 'bg-white text-black hover:bg-neutral-100'
-                }`}
-              >
-                <Star className="w-3.5 h-3.5" />
-                Draft Prospects
-              </button>
-
-              <button
-                onClick={() => { setActiveTab('capital'); setShowCapital(false); }}
-                className={`px-3.5 py-1.5 text-xs font-black uppercase border-2 border-black transition-all cursor-pointer flex items-center gap-1.5 ${
-                  activeTab === 'capital'
-                    ? 'bg-black text-white shadow-[2px_2px_0px_rgba(0,0,0,1)]'
-                    : 'bg-white text-black hover:bg-neutral-100'
-                }`}
-              >
-                <Layers className="w-3.5 h-3.5" />
-                Draft Capital
-              </button>
-
-              <button
-                onClick={() => { setActiveTab('past'); setShowCapital(false); }}
-                className={`px-3.5 py-1.5 text-xs font-black uppercase border-2 border-black transition-all cursor-pointer flex items-center gap-1.5 ${
-                  activeTab === 'past'
-                    ? 'bg-black text-white shadow-[2px_2px_0px_rgba(0,0,0,1)]'
-                    : 'bg-white text-black hover:bg-neutral-100'
-                }`}
-              >
-                <Award className="w-3.5 h-3.5" />
-                Past Drafts
-              </button>
-
-              <button
-                onClick={() => { setActiveTab('futures'); setShowCapital(false); }}
-                className={`px-3.5 py-1.5 text-xs font-black uppercase border-2 border-black transition-all cursor-pointer flex items-center gap-1.5 ${
-                  activeTab === 'futures'
-                    ? 'bg-black text-white shadow-[2px_2px_0px_rgba(0,0,0,1)]'
-                    : 'bg-emerald-50 text-emerald-950 hover:bg-emerald-100'
-                }`}
-              >
-                <Users className="w-3.5 h-3.5" />
-                League Rosters
-              </button>
-
-              <button
-                onClick={() => { setActiveTab('waivers'); setShowCapital(false); }}
-                className={`px-3.5 py-1.5 text-xs font-black uppercase border-2 border-black transition-all cursor-pointer flex items-center gap-1.5 ${
-                  activeTab === 'waivers'
-                    ? 'bg-black text-amber-300 shadow-[2px_2px_0px_rgba(0,0,0,1)]'
-                    : 'bg-amber-50 text-amber-950 hover:bg-amber-100'
-                }`}
-              >
-                <Timer className="w-3.5 h-3.5" />
-                Waivers ({availableRookies.length})
-              </button>
-            </div>
           </div>
 
-          {/* Right: Active Drafts Only (Future drafts hidden until preceding season completes; completed drafts removed) */}
-          {activeDrafts.length > 0 && (
-            <div className="flex flex-col lg:items-end gap-1.5 font-mono shrink-0 border-t lg:border-t-0 lg:border-l border-black/20 pt-3 lg:pt-0 lg:pl-5">
-              <span className="text-[10px] font-black uppercase text-slate-600 tracking-wider">
-                Active Drafts:
-              </span>
-              <div className="flex flex-col gap-1.5 w-full sm:w-auto min-w-[165px]">
+          {/* Right: Active Drafts + View Dropdown Below */}
+          <div className="flex flex-col sm:items-end gap-1.5 font-mono shrink-0 sm:border-l border-black/15 sm:pl-4">
+            {activeDrafts.length > 0 && (
+              <div className="flex items-center gap-1.5 flex-wrap sm:justify-end">
+                <span className="text-[10px] font-black uppercase text-slate-600 tracking-wider">
+                  Active Drafts:
+                </span>
                 {activeDrafts.map(s => {
                   const isCurrent = s.leagueId === floorLeagueId;
                   return (
                     <button
                       key={s.leagueId}
                       onClick={() => switchToDraft(s)}
-                      className={`px-2.5 py-1 text-[11px] font-black uppercase border border-black cursor-pointer transition-all flex items-center justify-between gap-2 w-full ${
-                        isCurrent ? 'bg-amber-300 text-black font-black shadow-[2px_2px_0px_rgba(0,0,0,1)]' : 'bg-white text-black hover:bg-yellow-100'
+                      className={`px-2 py-0.5 text-[11px] font-black uppercase border cursor-pointer transition-all flex items-center gap-1.5 ${
+                        isCurrent ? 'bg-amber-300 text-black border-black font-black shadow-2xs' : 'bg-white text-black border-black/25 hover:bg-yellow-50'
                       }`}
                     >
                       <span>{s.seasonBadge}</span>
                       <span
-                        className={`text-[9px] px-1.5 py-0 border border-black ${
+                        className={`text-[9px] px-1 py-0 ${
                           s.draftStarted ? 'bg-emerald-600 text-white' : 'bg-neutral-200 text-neutral-700'
                         }`}
                       >
@@ -4862,8 +4787,29 @@ export default function DraftPage() {
                   );
                 })}
               </div>
+            )}
+
+            <div className="flex items-center gap-1.5 w-full sm:w-auto">
+              <label className="text-[10px] font-black uppercase text-slate-600 tracking-wider shrink-0">
+                View:
+              </label>
+              <select
+                value={activeTab}
+                onChange={(e) => {
+                  setActiveTab(e.target.value as any);
+                  setShowCapital(false);
+                }}
+                className="bg-white border border-black/30 px-2.5 py-1 text-xs font-black uppercase cursor-pointer outline-none min-w-[190px]"
+              >
+                <option value="floor">Draft Floor</option>
+                <option value="prospects">Draft Prospects</option>
+                <option value="capital">Draft Capital</option>
+                <option value="past">Past Drafts</option>
+                <option value="futures">League Rosters</option>
+                <option value="waivers">Waivers ({availableRookies.length})</option>
+              </select>
             </div>
-          )}
+          </div>
         </header>
 
         {/* ========================================================================= */}
@@ -4953,7 +4899,7 @@ export default function DraftPage() {
                               setOverridePickSlot(slot);
                             }
                           }}
-                          className={`shrink-0 min-w-[175px] sm:min-w-[195px] px-2.5 py-1.5 border text-left transition-all cursor-pointer flex items-center gap-2 ${
+                          className={`shrink-0 min-w-[140px] sm:min-w-[155px] px-2 py-1 border text-left transition-all cursor-pointer flex items-center gap-1.5 ${
                             isOnClock
                               ? 'bg-amber-400 text-black border-white ring-1 ring-amber-300 shadow-xs'
                               : isPassed
@@ -4965,7 +4911,7 @@ export default function DraftPage() {
                         >
                           {/* Pick Number & Round Badge */}
                           <div
-                            className={`flex flex-col items-center justify-center px-2.5 py-1.5 border shrink-0 font-mono ${
+                            className={`flex flex-col items-center justify-center px-1.5 py-0.5 border shrink-0 font-mono ${
                               isOnClock
                                 ? 'bg-black text-amber-300 border-black'
                                 : isPassed
@@ -4975,42 +4921,42 @@ export default function DraftPage() {
                                     : 'bg-neutral-800 text-neutral-300 border-neutral-600'
                             }`}
                           >
-                            <span className="text-sm sm:text-base font-black leading-none">
+                            <span className="text-[11px] font-black leading-none">
                               #{slot.pk}
                             </span>
-                            <span className="text-[10px] font-bold uppercase leading-tight mt-0.5 opacity-90">
-                              RD {slot.rd}
+                            <span className="text-[8px] font-bold uppercase leading-tight opacity-85">
+                              R{slot.rd}
                             </span>
                           </div>
 
                           {/* Team Logo */}
                           {slot.logo && (
-                            <div className="w-10 h-10 bg-white border border-black p-1 flex items-center justify-center shrink-0">
+                            <div className="w-6 h-6 bg-white border border-black/40 p-0.5 flex items-center justify-center shrink-0">
                               <img src={slot.logo} alt="" className="w-full h-full object-contain" />
                             </div>
                           )}
 
                           {/* Player / Franchise Info */}
                           <div className="min-w-0 flex-1">
-                            <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center justify-between gap-1">
                               <div
-                                className={`text-sm sm:text-base font-black uppercase tracking-tight truncate ${
+                                className={`text-[11px] font-black uppercase tracking-tight truncate ${
                                   isOnClock ? 'text-black' : 'text-white'
                                 }`}
                               >
                                 {isFilled ? slot.player : isPassed ? `${slot.team} — PASSED` : slot.team}
                               </div>
                               {isFilled && (
-                                <div className="flex items-center gap-1 shrink-0 font-mono">
+                                <div className="flex items-center gap-0.5 shrink-0 font-mono">
                                   {slot.pos && (
-                                    <span className="text-[11px] font-black px-1.5 py-0.5 bg-neutral-800 text-white border border-neutral-600">
+                                    <span className="text-[9px] font-black px-1 py-0 bg-neutral-800 text-white">
                                       {slot.pos}
                                     </span>
                                   )}
                                   {ovrHm && (
                                     <span
-                                      style={{ backgroundColor: ovrHm.bg, color: ovrHm.text, borderColor: ovrHm.border }}
-                                      className="text-xs font-black px-1.5 py-0.5 border"
+                                      style={{ backgroundColor: ovrHm.bg, color: ovrHm.text }}
+                                      className="text-[9px] font-black px-1 py-0"
                                     >
                                       {slot.ovr}
                                     </span>
@@ -5020,7 +4966,7 @@ export default function DraftPage() {
                             </div>
 
                             <div
-                              className={`text-xs font-mono truncate mt-1 ${
+                              className={`text-[9px] font-mono truncate ${
                                 isOnClock
                                   ? 'text-black font-black uppercase'
                                   : isFilled
@@ -5029,10 +4975,10 @@ export default function DraftPage() {
                               }`}
                             >
                               {isOnClock
-                                ? `★ ON THE CLOCK (${slot.coachName || 'TBA'})`
+                                ? `★ ON CLOCK (${slot.coachName || 'TBA'})`
                                 : isFilled
                                   ? `${slot.team}${slot.coachName ? ` • ${slot.coachName}` : ''}`
-                                  : `Coach: ${slot.coachName || 'TBA'}`}
+                                  : `${slot.coachName || 'TBA'}`}
                             </div>
                           </div>
                         </button>
