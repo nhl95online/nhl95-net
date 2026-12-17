@@ -3604,9 +3604,9 @@ function ArenaContent() {
       {/* ===================================================================== */}
       {/* 3. MAIN 3-COLUMN ARENA LAYOUT (LEFT LIBRARY • CENTER SCREEN • RIGHT)  */}
       {/* ===================================================================== */}
-      <div className="grid grid-cols-12 gap-4 sm:gap-5 lg:gap-6 items-start">
-        {/* LEFT NARROW COLUMN (3 cols on lg) — GAME LIBRARY WITH CONSOLE LOGOS & BOXART */}
-        <aside className="col-span-12 lg:col-span-3 space-y-4 order-2 lg:order-1">
+      <div className="grid grid-cols-12 lg:grid-cols-[220px_minmax(0,1fr)_240px] xl:grid-cols-[240px_minmax(0,1fr)_260px] gap-3 sm:gap-4 items-start">
+        {/* LEFT NARROW COLUMN — GAME LIBRARY WITH CONSOLE LOGOS & BOXART */}
+        <aside className="col-span-12 lg:col-span-1 space-y-3 order-2 lg:order-1">
           <div className="bg-white border border-black/20 shadow-xs overflow-hidden">
             <div className="bg-black text-white px-3 py-2 flex items-center justify-between">
               <span className="font-mono text-xs font-black uppercase tracking-wider text-amber-400">
@@ -3737,8 +3737,8 @@ function ArenaContent() {
           </div>
         </aside>
 
-        {/* CENTER MAIN ACTION COLUMN (6 cols on lg) */}
-        <div className="col-span-12 lg:col-span-6 space-y-4 order-1 lg:order-2">
+        {/* CENTER MAIN ACTION COLUMN */}
+        <div className="col-span-12 lg:col-span-1 space-y-4 order-1 lg:order-2">
 
           {/* NETPLAY BANNER IF IN 1v1 OR 2v2 ROOM */}
           {(netplayRole !== 'solo' || sentInviteNotice) && (
@@ -5111,9 +5111,9 @@ function ArenaContent() {
         </div>
 
         {/* =================================================================== */}
-        {/* RIGHT NARROW COLUMN (3 cols on lg) — COACH CARD & LOCKER ROOM       */}
+        {/* RIGHT NARROW COLUMN — COACH CARD & LOCKER ROOM       */}
         {/* =================================================================== */}
-        <div className="col-span-12 lg:col-span-3 space-y-4 order-3">
+        <div className="col-span-12 lg:col-span-1 space-y-3 order-3">
           {/* COACH PROFILE CARD (COMPACT) */}
           <div className="bg-white border border-black/20 p-2.5 shadow-xs space-y-2">
             <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-200">
