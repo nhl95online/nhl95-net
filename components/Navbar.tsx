@@ -193,9 +193,6 @@ export default function Navbar() {
                 <Link href="/roms" className="px-4 py-2 hover:bg-black hover:text-white font-bold transition-colors">
                   ROMs &amp; Files
                 </Link>
-                <Link href="/setup-guide?tab=overlays" className="px-4 py-2 hover:bg-black hover:text-white font-bold transition-colors">
-                  Stream Overlays &amp; Tools
-                </Link>
               </div>
             )}
           </div>
@@ -297,7 +294,6 @@ export default function Navbar() {
                 <Link href="/mod-my-team" onClick={closeMobileMenu} className="py-1.5 px-3 hover:bg-black hover:text-white rounded-xs font-black text-amber-900">• Mod My Team</Link>
                 <Link href="/setup-guide" onClick={closeMobileMenu} className="py-1.5 px-3 hover:bg-black hover:text-white rounded-xs font-semibold text-amber-900">• Setup Guide</Link>
                 <Link href="/roms" onClick={closeMobileMenu} className="py-1.5 px-3 hover:bg-black hover:text-white rounded-xs font-semibold">• ROMs &amp; Files</Link>
-                <Link href="/setup-guide?tab=overlays" onClick={closeMobileMenu} className="py-1.5 px-3 hover:bg-black hover:text-white rounded-xs font-semibold">• Stream Overlays &amp; Tools</Link>
               </div>
             )}
           </div>
