@@ -425,6 +425,7 @@ export default function RecordsPage() {
   const [activeTeamRecordModal, setActiveTeamRecordModal] = useState<{ card: TeamRecordCard; limit: 10 | 50 } | null>(null);
   const [summaryList, setSummaryList] = useState<any[]>([]);
   const [teamRecordWatch, setTeamRecordWatch] = useState<any[]>([]);
+  const [paceWatchFilter, setPaceWatchFilter] = useState<'all' | 'team' | 'skater' | 'goalie'>('all');
   const [teamRecords, setTeamRecords] = useState<Record<TeamScope, TeamRecordCard[]>>({ single: [], game: [], franchise: [] });
   const [teamRecordScope, setTeamRecordScope] = useState<TeamScope>('single');
   const [teamRecordGroup, setTeamRecordGroup] = useState<TeamRecordGroup | 'all'>('all');
@@ -1745,6 +1746,181 @@ export default function RecordsPage() {
             }
           }
 
+          // Tag team entries and append Skater + Goalie active-season pace watch
+          watchList.forEach((w) => {
+            w.kind = 'team';
+          });
+
+          const curSkaters = sortedSeasonEntries.filter(
+            (s) => s.seasonId === activeSeasonId && s.gp >= 3
+          );
+          const histSkaters = sortedSeasonEntries.filter(
+            (s) => s.seasonId !== activeSeasonId && s.gp >= 15
+          );
+          const skaterCategories: {
+            label: string;
+            unit: string;
+            getValue: (s: any) => number;
+          }[] = [
+            { label: 'Most Points (Skater)', unit: 'PTS', getValue: (s) => Number(s.points || 0) },
+            { label: 'Most Goals (Skater)', unit: 'G', getValue: (s) => Number(s.goals || 0) },
+            { label: 'Most Assists (Skater)', unit: 'A', getValue: (s) => Number(s.assists || 0) },
+            { label: 'Most Shots (Skater)', unit: 'SOG', getValue: (s) => Number(s.shots || 0) },
+            { label: 'Most PIM (Skater)', unit: 'PIM', getValue: (s) => Number(s.pim || 0) },
+          ];
+          if (curSkaters.length > 0 && histSkaters.length > 0) {
+            skaterCategories.forEach((cat) => {
+              const histTop = [...histSkaters].sort((a, b) => cat.getValue(b) - cat.getValue(a))[0];
+              const curTop = [...curSkaters].sort(
+                (a, b) => cat.getValue(b) / Math.max(1, b.gp) - cat.getValue(a) / Math.max(1, a.gp)
+              )[0];
+              if (!histTop || !curTop) return;
+              const recVal = cat.getValue(histTop);
+              const curVal = cat.getValue(curTop);
+              if (recVal <= 0 || curVal <= 0) return;
+              const gp = Math.max(1, Number(curTop.gp || 1));
+              const tGp = Math.max(gp, targetGp);
+              const projVal = Math.round((curVal / gp) * tGp);
+              const curName = canonicalNameByKey.get(curTop.pKey) || curTop.pKey;
+              const histName = canonicalNameByKey.get(histTop.pKey) || histTop.pKey;
+              const histAbbr = histTop.teams[0] || 'LG';
+              const curAbbr = curTop.teams[curTop.teams.length - 1] || curTop.teams[0] || 'LG';
+              const curLogo = curTop.logos[curTop.logos.length - 1] || curTop.logos[0] || '';
+              watchList.push({
+                kind: 'skater',
+                category: cat.label,
+                season: activeSeasonBadge,
+                teamName: curName,
+                teamAbbr: curAbbr,
+                teamLogo: curLogo,
+                coach: `${gp} GP`,
+                currentText: `${curVal} ${cat.unit} (${gp} GP)`,
+                paceText: `${projVal} ${cat.unit} (${tGp} GP)`,
+                recordText: `${recVal} ${cat.unit}`,
+                holderText: `${histName} (${histAbbr}) • ${getSeasonBadgeLocal(histTop.seasonId)}`,
+                onTrack: projVal >= recVal,
+                broken: curVal > recVal
+              });
+            });
+          }
+
+          const allGoalieSeasons = Array.from(goaliePerPlayerSeason.values());
+          const curGoalies = allGoalieSeasons.filter(
+            (g) => g.seasonId === activeSeasonId && g.gp >= 3
+          );
+          const histGoalies = allGoalieSeasons.filter(
+            (g) => g.seasonId !== activeSeasonId && g.gp >= 15
+          );
+          if (curGoalies.length > 0 && histGoalies.length > 0) {
+            const goalieCountCats: { label: string; unit: string; getValue: (g: any) => number }[] = [
+              { label: 'Most Wins (Goalie)', unit: 'W', getValue: (g) => Number(g.wins || 0) },
+              { label: 'Most Shutouts (Goalie)', unit: 'SO', getValue: (g) => Number(g.shutouts || 0) },
+              { label: 'Most Saves (Goalie)', unit: 'SV', getValue: (g) => Number(g.saves || 0) },
+            ];
+            goalieCountCats.forEach((cat) => {
+              const histTop = [...histGoalies].sort((a, b) => cat.getValue(b) - cat.getValue(a))[0];
+              const curTop = [...curGoalies].sort(
+                (a, b) => cat.getValue(b) / Math.max(1, b.gp) - cat.getValue(a) / Math.max(1, a.gp)
+              )[0];
+              if (!histTop || !curTop) return;
+              const recVal = cat.getValue(histTop);
+              const curVal = cat.getValue(curTop);
+              if (recVal <= 0 || curVal <= 0) return;
+              const gp = Math.max(1, Number(curTop.gp || 1));
+              const tGp = Math.max(gp, targetGp);
+              const projVal = Math.round((curVal / gp) * tGp);
+              const curName = canonicalNameByKey.get(curTop.pKey) || curTop.pKey;
+              const histName = canonicalNameByKey.get(histTop.pKey) || histTop.pKey;
+              const histAbbr = histTop.teams[0] || 'LG';
+              const curAbbr = curTop.teams[curTop.teams.length - 1] || curTop.teams[0] || 'LG';
+              const curLogo = curTop.logos[curTop.logos.length - 1] || curTop.logos[0] || '';
+              watchList.push({
+                kind: 'goalie',
+                category: cat.label,
+                season: activeSeasonBadge,
+                teamName: curName,
+                teamAbbr: curAbbr,
+                teamLogo: curLogo,
+                coach: `${gp} GP`,
+                currentText: `${curVal} ${cat.unit} (${gp} GP)`,
+                paceText: `${projVal} ${cat.unit} (${tGp} GP)`,
+                recordText: `${recVal} ${cat.unit}`,
+                holderText: `${histName} (${histAbbr}) • ${getSeasonBadgeLocal(histTop.seasonId)}`,
+                onTrack: projVal >= recVal,
+                broken: curVal > recVal
+              });
+            });
+
+            const calcGaa = (g: any) =>
+              g.toiMinutes > 0 && g.shotsAgainst > 0
+                ? ((g.shotsAgainst - g.saves) * 15) / g.toiMinutes
+                : g.gp > 0
+                  ? g.gaaWeighted / g.gp
+                  : 0;
+            const calcSv = (g: any) =>
+              g.shotsAgainst > 0
+                ? g.saves / g.shotsAgainst
+                : g.gp > 0
+                  ? g.svPctWeighted / g.gp
+                  : 0;
+
+            const histBestGaa = [...histGoalies]
+              .filter((g) => calcGaa(g) > 0)
+              .sort((a, b) => calcGaa(a) - calcGaa(b))[0];
+            const curBestGaa = [...curGoalies]
+              .filter((g) => calcGaa(g) > 0)
+              .sort((a, b) => calcGaa(a) - calcGaa(b))[0];
+            if (histBestGaa && curBestGaa) {
+              const recGaa = calcGaa(histBestGaa);
+              const curGaa = calcGaa(curBestGaa);
+              const curName = canonicalNameByKey.get(curBestGaa.pKey) || curBestGaa.pKey;
+              const histName = canonicalNameByKey.get(histBestGaa.pKey) || histBestGaa.pKey;
+              watchList.push({
+                kind: 'goalie',
+                category: 'Lowest GAA (Goalie)',
+                season: activeSeasonBadge,
+                teamName: curName,
+                teamAbbr: curBestGaa.teams[curBestGaa.teams.length - 1] || curBestGaa.teams[0] || 'LG',
+                teamLogo: curBestGaa.logos[curBestGaa.logos.length - 1] || curBestGaa.logos[0] || '',
+                coach: `${curBestGaa.gp} GP`,
+                currentText: `${curGaa.toFixed(2)} GAA (${curBestGaa.gp} GP)`,
+                paceText: `${curGaa.toFixed(2)} GAA pace`,
+                recordText: `${recGaa.toFixed(2)} GAA`,
+                holderText: `${histName} (${histBestGaa.teams[0] || 'LG'}) • ${getSeasonBadgeLocal(histBestGaa.seasonId)}`,
+                onTrack: curGaa <= recGaa,
+                broken: false
+              });
+            }
+
+            const histBestSv = [...histGoalies]
+              .filter((g) => calcSv(g) > 0)
+              .sort((a, b) => calcSv(b) - calcSv(a))[0];
+            const curBestSv = [...curGoalies]
+              .filter((g) => calcSv(g) > 0)
+              .sort((a, b) => calcSv(b) - calcSv(a))[0];
+            if (histBestSv && curBestSv) {
+              const recSv = calcSv(histBestSv);
+              const curSv = calcSv(curBestSv);
+              const curName = canonicalNameByKey.get(curBestSv.pKey) || curBestSv.pKey;
+              const histName = canonicalNameByKey.get(histBestSv.pKey) || histBestSv.pKey;
+              watchList.push({
+                kind: 'goalie',
+                category: 'Highest SV% (Goalie)',
+                season: activeSeasonBadge,
+                teamName: curName,
+                teamAbbr: curBestSv.teams[curBestSv.teams.length - 1] || curBestSv.teams[0] || 'LG',
+                teamLogo: curBestSv.logos[curBestSv.logos.length - 1] || curBestSv.logos[0] || '',
+                coach: `${curBestSv.gp} GP`,
+                currentText: `${curSv.toFixed(3).replace(/^0/, '')} (${curBestSv.gp} GP)`,
+                paceText: `${curSv.toFixed(3).replace(/^0/, '')} SV% pace`,
+                recordText: `${recSv.toFixed(3).replace(/^0/, '')} SV%`,
+                holderText: `${histName} (${histBestSv.teams[0] || 'LG'}) • ${getSeasonBadgeLocal(histBestSv.seasonId)}`,
+                onTrack: curSv >= recSv,
+                broken: false
+              });
+            }
+          }
+
           setTeamRecordWatch(watchList);
         } catch {
           setTeamRecordWatch([]);
@@ -2241,13 +2417,35 @@ export default function RecordsPage() {
                   Record Book Watch — {leagueName} Pace Tracker
                 </h2>
               </div>
-              <span className="bg-emerald-400 text-black font-mono font-black text-[10px] uppercase px-2 py-0.5 rounded-xs">
-                LIVE PACE TRACKER ({teamRecordWatch.length})
-              </span>
+              <div className="flex items-center gap-2 flex-wrap">
+                <div className="flex items-center gap-1">
+                  {([
+                    { id: 'all', label: `All (${teamRecordWatch.length})` },
+                    { id: 'team', label: `Teams (${teamRecordWatch.filter(w => w.kind === 'team').length})` },
+                    { id: 'skater', label: `Skaters (${teamRecordWatch.filter(w => w.kind === 'skater').length})` },
+                    { id: 'goalie', label: `Goalies (${teamRecordWatch.filter(w => w.kind === 'goalie').length})` },
+                  ] as const).map(f => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setPaceWatchFilter(f.id)}
+                      className={`font-mono font-black text-[10px] uppercase px-2 py-0.5 rounded-xs cursor-pointer transition ${
+                        paceWatchFilter === f.id
+                          ? 'bg-emerald-400 text-black'
+                          : 'bg-neutral-900 text-neutral-300 hover:text-white border border-neutral-700'
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
 
-            <div className="divide-y divide-neutral-800/80">
-              {teamRecordWatch.map((item, idx) => (
+            <div className="divide-y divide-neutral-800/80 max-h-[320px] overflow-y-auto">
+              {teamRecordWatch
+                .filter((item) => paceWatchFilter === 'all' || item.kind === paceWatchFilter)
+                .map((item, idx) => (
                 <div
                   key={idx}
                   className="py-1.5 px-1.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs font-mono hover:bg-neutral-900/80 transition-colors"
