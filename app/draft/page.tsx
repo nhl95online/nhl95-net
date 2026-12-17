@@ -4810,7 +4810,7 @@ export default function DraftPage() {
                           setOverridePickSlot(slot);
                         }
                       }}
-                      className={`shrink-0 min-w-[140px] sm:min-w-[155px] px-2 py-1 border text-left transition-all cursor-pointer flex items-center gap-1.5 ${
+                      className={`shrink-0 w-[94px] sm:w-[100px] h-[88px] p-1.5 border text-center transition-all cursor-pointer flex flex-col justify-between ${
                         isOnClock
                           ? 'bg-amber-400 text-black border-white ring-1 ring-amber-300 shadow-xs'
                           : isPassed
@@ -4820,74 +4820,64 @@ export default function DraftPage() {
                               : 'bg-[#171920] hover:bg-[#20242e] text-neutral-200 border-neutral-700/70'
                       }`}
                     >
-                      <div
-                        className={`flex flex-col items-center justify-center px-1.5 py-0.5 border shrink-0 font-mono ${
-                          isOnClock
-                            ? 'bg-black text-amber-300 border-black'
-                            : isPassed
-                              ? 'bg-neutral-700 text-amber-300 border-neutral-600'
-                              : isFilled
-                                ? 'bg-emerald-700 text-white border-black'
-                                : 'bg-neutral-800 text-neutral-300 border-neutral-600'
-                        }`}
-                      >
-                        <span className="text-[11px] font-black leading-none">
-                          #{slot.pk}
-                        </span>
-                        <span className="text-[8px] font-bold uppercase leading-tight opacity-85">
-                          R{slot.rd}
-                        </span>
-                      </div>
-
-                      {slot.logo && (
-                        <div className="w-6 h-6 bg-white border border-black/40 p-0.5 flex items-center justify-center shrink-0">
-                          <img src={slot.logo} alt="" className="w-full h-full object-contain" />
-                        </div>
-                      )}
-
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-1">
-                          <div
-                            className={`text-[11px] font-black uppercase tracking-tight truncate ${
-                              isOnClock ? 'text-black' : 'text-white'
-                            }`}
-                          >
-                            {isFilled ? slot.player : isPassed ? `${slot.team} — PASSED` : slot.team}
-                          </div>
-                          {isFilled && (
-                            <div className="flex items-center gap-0.5 shrink-0 font-mono">
-                              {slot.pos && (
-                                <span className="text-[9px] font-black px-1 py-0 bg-neutral-800 text-white">
-                                  {slot.pos}
-                                </span>
-                              )}
-                              {ovrHm && (
-                                <span
-                                  style={{ backgroundColor: ovrHm.bg, color: ovrHm.text }}
-                                  className="text-[9px] font-black px-1 py-0"
-                                >
-                                  {slot.ovr}
-                                </span>
-                              )}
-                            </div>
-                          )}
-                        </div>
-
-                        <div
-                          className={`text-[9px] font-mono truncate ${
+                      <div className="flex items-center justify-between gap-1 w-full font-mono">
+                        <span
+                          className={`text-[10px] font-black px-1 py-0 leading-tight ${
                             isOnClock
-                              ? 'text-black font-black uppercase'
-                              : isFilled
-                                ? 'text-emerald-300 font-bold uppercase'
-                                : 'text-neutral-400 font-bold uppercase'
+                              ? 'bg-black text-amber-300'
+                              : isPassed
+                                ? 'bg-neutral-700 text-amber-300'
+                                : isFilled
+                                  ? 'bg-emerald-700 text-white'
+                                  : 'bg-neutral-800 text-neutral-300'
                           }`}
                         >
-                          {isOnClock
-                            ? `★ ON CLOCK (${slot.coachName || 'TBA'})`
-                            : isFilled
-                              ? `${slot.team}${slot.coachName ? ` • ${slot.coachName}` : ''}`
-                              : `${slot.coachName || 'TBA'}`}
+                          #{slot.pk}
+                        </span>
+                        {isFilled && ovrHm ? (
+                          <span
+                            style={{ backgroundColor: ovrHm.bg, color: ovrHm.text }}
+                            className="text-[9px] font-black px-1 py-0 leading-tight"
+                          >
+                            {slot.ovr}
+                          </span>
+                        ) : (
+                          <span className={`text-[8px] font-bold uppercase ${isOnClock ? 'text-black' : 'text-neutral-400'}`}>
+                            R{slot.rd}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex flex-col items-center justify-center gap-0.5 min-w-0 w-full">
+                        {slot.logo && (
+                          <div className="w-5 h-5 bg-white border border-black/30 p-0.5 flex items-center justify-center shrink-0">
+                            <img src={slot.logo} alt="" className="w-full h-full object-contain" />
+                          </div>
+                        )}
+                        <div
+                          className={`text-[9.5px] font-black uppercase tracking-tight leading-tight truncate w-full ${
+                            isOnClock ? 'text-black' : 'text-white'
+                          }`}
+                          title={isFilled ? slot.player : slot.team}
+                        >
+                          {isFilled ? slot.player : isPassed ? 'PASSED' : slot.team}
                         </div>
+                      </div>
+
+                      <div
+                        className={`text-[8px] font-mono truncate w-full ${
+                          isOnClock
+                            ? 'text-black font-black uppercase'
+                            : isFilled
+                              ? 'text-emerald-300 font-bold uppercase'
+                              : 'text-neutral-400 font-bold uppercase'
+                        }`}
+                      >
+                        {isOnClock
+                          ? '★ ON CLOCK'
+                          : isFilled
+                            ? `${slot.pos ? `${slot.pos} • ` : ''}${slot.coachName || slot.team}`
+                            : `${slot.coachName || 'TBA'}`}
                       </div>
                     </button>
                   );
@@ -6080,7 +6070,7 @@ export default function DraftPage() {
                   </div>
 
                   {/* Top Available Players Table with Full Attribute Heatmap Breakdown */}
-                  <div className="bg-white max-h-[320px] overflow-auto">
+                  <div className="bg-white max-h-[540px] overflow-auto">
                     {rookiePoolLoading ? (
                       <div className="p-6 text-center text-xs font-mono font-bold uppercase text-slate-500 italic">
                         Loading {rookieClassYear} draft pool...
@@ -6326,77 +6316,6 @@ export default function DraftPage() {
                         </table>
                       );
                     })()}
-                  </div>
-                </div>
-
-                {/* BELOW TOP AVAILABLE PLAYERS: LIVE DRAFT WAR ROOM CHAT (EXACT SAME WIDTH) */}
-                <div className="bg-[#fdfaf5] border border-black/20 shadow-xs flex flex-col overflow-hidden">
-                  <div className="bg-[#111827] text-white px-3.5 py-2 border-b border-black/20 flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <MessageSquare className="w-4 h-4 text-amber-400 shrink-0" />
-                      <h3 className="text-xs font-black uppercase tracking-wider text-white">
-                        War Room Chat
-                      </h3>
-                    </div>
-                    <span
-                      className="bg-emerald-800 text-white font-mono text-[9.5px] font-black uppercase px-2 py-0.5 border border-black inline-flex items-center gap-1"
-                      title={loggedInDraftCoaches.map(c => c.coachName).join(', ')}
-                    >
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-300 animate-pulse" />
-                      {loggedInDraftCoaches.length} Online
-                    </span>
-                  </div>
-
-                  <div className="p-3 space-y-2">
-                    <div className="bg-white border-2 border-black p-2.5 h-44 max-h-44 overflow-y-auto space-y-1.5 font-sans text-xs">
-                      {draftChatMessages.length === 0 ? (
-                        <div className="h-full flex items-center justify-center text-slate-400 italic text-xs text-center px-2">
-                          No messages in the Draft War Room yet.
-                        </div>
-                      ) : (
-                        draftChatMessages.map((msg) => (
-                          <div
-                            key={msg.id}
-                            className={`px-2 py-1.5 border ${
-                              msg.isSystem
-                                ? 'bg-amber-100 border-black font-mono font-black text-black'
-                                : 'bg-[#fdfaf5] border-neutral-300'
-                            }`}
-                          >
-                            <div className="flex items-center justify-between gap-2 text-[10px] font-mono">
-                              <span className="font-black uppercase text-black">{msg.sender}</span>
-                              <span className="text-slate-400">
-                                {new Date(msg.sentAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                              </span>
-                            </div>
-                            <div className="text-xs text-slate-900 mt-0.5 break-words">{msg.text}</div>
-                          </div>
-                        ))
-                      )}
-                      <div ref={draftChatEndRef} />
-                    </div>
-
-                    <form onSubmit={handleSendDraftChat} className="flex items-center gap-1.5">
-                      <input
-                        type="text"
-                        value={draftChatInput}
-                        onChange={(e) => setDraftChatInput(e.target.value)}
-                        placeholder={
-                          isLoggedIn && currentCoach
-                            ? `Message War Room as ${currentCoach.coach_name}...`
-                            : 'Type a message to the War Room...'
-                        }
-                        className="flex-1 min-w-0 bg-white border-2 border-black px-2.5 py-1.5 text-xs font-sans focus:outline-none focus:bg-yellow-50"
-                      />
-                      <button
-                        type="submit"
-                        disabled={!draftChatInput.trim()}
-                        className="bg-black hover:bg-neutral-800 disabled:opacity-40 text-amber-300 font-mono text-xs font-black uppercase px-3 py-1.5 border-2 border-black cursor-pointer flex items-center gap-1 shrink-0"
-                      >
-                        <Send className="w-3.5 h-3.5" />
-                        <span>Send</span>
-                      </button>
-                    </form>
                   </div>
                 </div>
               </div>
