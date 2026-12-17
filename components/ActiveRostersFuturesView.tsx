@@ -4,7 +4,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { useCoachAuth } from '@/lib/coach-auth';
-import { W_SEASON_CONFIG, O_SEASON_CONFIG, W_LEAGUE_COACH_MAP } from '@/lib/seasons';
+import { W19_SEASON_CONFIG, O_SEASON_CONFIG, W_LEAGUE_COACH_MAP } from '@/lib/seasons';
 import { Search, Download, Filter, RotateCcw, Users, Columns2, Table as TableIcon, UserCheck, X, ArrowLeftRight, Plus, Undo2, AlertTriangle, CheckCircle2 } from 'lucide-react';
 
 const W_YEARS = [2013, 2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024];
@@ -463,7 +463,7 @@ export default function ActiveRostersFuturesView({
     const remaining = baseYears.filter((yr) => !archivedYears.has(yr));
     return remaining.length > 0 ? remaining : [baseYears[baseYears.length - 1]];
   }, [baseYears, archivedYears]);
-  const seasonConfig = useMemo(() => (leagueType === 'W' ? W_SEASON_CONFIG : O_SEASON_CONFIG), [leagueType]);
+  const seasonConfig = useMemo(() => (leagueType === 'W' ? W19_SEASON_CONFIG : O_SEASON_CONFIG), [leagueType]);
   const activeSeasonId = seasonConfig.seasonId;
 
   const orderedTeamAbbrs = useMemo(() => {
@@ -554,7 +554,8 @@ export default function ActiveRostersFuturesView({
         const { data: seasonDbRosters } = await supabase
           .from('league_rosters')
           .select('team_id, player_name, pos')
-          .eq('league_id', targetDbLeagueId);
+          .eq('league_id', targetDbLeagueId)
+          .order('roster_id', { ascending: true });
 
         if (!cancelled && seasonDbRosters) {
           const byAbbr: Record<string, Array<{ name: string; pos: 'G' | 'F' | 'D' }>> = {};
@@ -828,13 +829,16 @@ export default function ActiveRostersFuturesView({
         });
     };
 
+    const hasLiveDbRosters = Object.keys(expansionDbRostersByAbbr).length > 0;
     const sortedTrades = [...tradesRows].sort((a, b) => Number(a['trade id'] || 0) - Number(b['trade id'] || 0));
     sortedTrades.forEach((tr: any) => {
       const lg = String(tr.lg || '').trim().toUpperCase();
       if (leagueType === 'W') {
-        if (!/^W(?:1[89]|2\d)/i.test(lg)) return;
+        const wPattern = hasLiveDbRosters ? /^W(?:19|2\d)/i : /^W(?:1[89]|2\d)/i;
+        if (!wPattern.test(lg)) return;
       } else {
-        if (!/^O0?[12345]/i.test(lg)) return;
+        const oPattern = hasLiveDbRosters ? /^O0?[2345]/i : /^O0?[12345]/i;
+        if (!oPattern.test(lg)) return;
       }
 
       const tA = String(tr.team || '').trim().toUpperCase();
