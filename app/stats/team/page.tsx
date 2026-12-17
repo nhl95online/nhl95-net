@@ -451,9 +451,9 @@ export default function TeamStatsPage() {
     try {
       // Parallel fetch of all essential tables matching StandingsPage & RecordPage architecture
       const [teamsRes, standingsRes, schedRes, gamestatsRes, masterRes, statsRes, coachesRes] = await Promise.all([
-        supabase.from('league_teams').select('*'),
+        supabase.from('league_teams').select('team_id, team_name, abbreviation, logo_url, coach_id, coach_name, conference, division, league_id').eq('league_id', numericLeagueId),
         supabase.from('league_standings').select('*').eq('season_id', numericLeagueId),
-        supabase.from('league_schedule').select('*').eq('league_id', numericLeagueId).order('game_id', { ascending: true }),
+        supabase.from('league_schedule').select('game_id, home_team_id, away_team_id, played, home_score, away_score, game_meta').eq('league_id', numericLeagueId).order('game_id', { ascending: true }),
         supabase.from('league_gamestats').select('*').eq('league_id', numericLeagueId),
         supabase.from('league_player_stats_master').select('*').eq('league_id', numericLeagueId),
         supabase.from('api_stats_with_names').select('*').eq('league_id', numericLeagueId).then(r => r, () => ({ data: null, error: null })),
@@ -1065,10 +1065,10 @@ export default function TeamStatsPage() {
       </header>
 
       {/* Responsive Filter Toolbar */}
-      <div className="mb-4 flex flex-col md:flex-row justify-between items-stretch md:items-center gap-3">
-        <div className="flex flex-wrap gap-2 sm:gap-4 items-center">
+      <div className="mb-4 bg-white border border-black/15 rounded-sm shadow-xs px-3 py-2 flex flex-col md:flex-row justify-between items-stretch md:items-center gap-2.5">
+        <div className="flex flex-wrap gap-2 sm:gap-3 items-center">
           {/* League Type Filter Badges */}
-          <div className="flex items-center gap-1.5 bg-white border-2 border-black p-1 shadow-xs overflow-x-auto max-w-full no-scrollbar">
+          <div className="flex items-center gap-1 bg-[#f8f6f0] border border-black/20 rounded-xs p-0.5 overflow-x-auto max-w-full no-scrollbar">
             <button
               type="button"
               onClick={() => handleLeagueTypeChange('ALL')}
