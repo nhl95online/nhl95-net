@@ -201,7 +201,7 @@ const isInvalidPlayerName = (name: string): boolean => {
   return false;
 };
 
-const SUB_CATEGORIES: Record<string, { id: string; label: string; unit: string; group: string; isSeasonHigh?: boolean; isGameHigh?: boolean }[]> = {
+const SUB_CATEGORIES: Record<string, { id: string; label: string; unit: string; group: string; isSeasonHigh?: boolean; isGameHigh?: boolean; isAsc?: boolean }[]> = {
   points: [
     { id: 'total_points', label: 'Most Career Points', unit: 'PTS', group: 'points' },
     { id: 'max_season_points', label: 'Most Points, Single Season', unit: 'PTS', group: 'points', isSeasonHigh: true },
@@ -227,6 +227,18 @@ const SUB_CATEGORIES: Record<string, { id: string; label: string; unit: string; 
     { id: 'total_games', label: 'Most Games Played, Career', unit: 'GP', group: 'games' },
     { id: 'total_shots', label: 'Most Career Shots on Goal', unit: 'SOG', group: 'games' },
     { id: 'total_pim', label: 'Most Career Penalty Minutes', unit: 'PIM', group: 'games' }
+  ],
+  goalie: [
+    { id: 'goalie_wins', label: 'Most Career Wins (Goalie)', unit: 'W', group: 'goalie' },
+    { id: 'goalie_shutouts', label: 'Most Career Shutouts', unit: 'SO', group: 'goalie' },
+    { id: 'goalie_saves', label: 'Most Career Saves', unit: 'SV', group: 'goalie' },
+    { id: 'goalie_games', label: 'Most Career Games Played (Goalie)', unit: 'GP', group: 'goalie' },
+    { id: 'goalie_gaa', label: 'Lowest Career GAA (Min 30 GP)', unit: 'GAA', group: 'goalie', isAsc: true },
+    { id: 'goalie_sv_pct', label: 'Highest Career SV% (Min 30 GP)', unit: 'SV%', group: 'goalie' },
+    { id: 'max_season_goalie_wins', label: 'Most Wins, Single Season', unit: 'W', group: 'goalie', isSeasonHigh: true },
+    { id: 'max_season_goalie_shutouts', label: 'Most Shutouts, Single Season', unit: 'SO', group: 'goalie', isSeasonHigh: true },
+    { id: 'min_season_goalie_gaa', label: 'Lowest GAA, Single Season (Min 15 GP)', unit: 'GAA', group: 'goalie', isSeasonHigh: true, isAsc: true },
+    { id: 'max_season_goalie_sv_pct', label: 'Highest SV%, Single Season (Min 15 GP)', unit: 'SV%', group: 'goalie', isSeasonHigh: true }
   ]
 };
 
@@ -240,7 +252,14 @@ const SUMMARY_METRICS = [
   { id: 'max_game_points', label: 'Most Points, Single Game', unit: 'PTS', group: 'points' },
   { id: 'two_pt_games', label: 'Most 2+ Point Games', unit: 'Games', group: 'dominance' },
   { id: 'five_pt_games', label: 'Most 5+ Point Games', unit: 'Games', group: 'dominance' },
-  { id: 'total_games', label: 'Most Games Played', unit: 'GP', group: 'games' }
+  { id: 'total_games', label: 'Most Games Played', unit: 'GP', group: 'games' },
+  { id: 'goalie_wins', label: 'Most Career Wins (Goalie)', unit: 'W', group: 'goalie' },
+  { id: 'goalie_shutouts', label: 'Most Career Shutouts', unit: 'SO', group: 'goalie' },
+  { id: 'goalie_saves', label: 'Most Career Saves', unit: 'SV', group: 'goalie' },
+  { id: 'goalie_gaa', label: 'Lowest Career GAA (Min 30 GP)', unit: 'GAA', group: 'goalie' },
+  { id: 'goalie_sv_pct', label: 'Highest Career SV% (Min 30 GP)', unit: 'SV%', group: 'goalie' },
+  { id: 'max_season_goalie_wins', label: 'Most Wins, Single Season (Goalie)', unit: 'W', group: 'goalie' },
+  { id: 'max_season_goalie_shutouts', label: 'Most Shutouts, Single Season (Goalie)', unit: 'SO', group: 'goalie' }
 ];
 
 // ==========================================
@@ -401,6 +420,8 @@ export default function RecordsPage() {
   const [specificRecord, setSpecificRecord] = useState<string>('total_points');
 
   const [leaderboard, setLeaderboard] = useState<any[]>([]);
+  const [leaderboardLimit, setLeaderboardLimit] = useState<10 | 50>(10);
+  const [activeTeamRecordModal, setActiveTeamRecordModal] = useState<{ card: TeamRecordCard; limit: 10 | 50 } | null>(null);
   const [summaryList, setSummaryList] = useState<any[]>([]);
   const [teamRecordWatch, setTeamRecordWatch] = useState<any[]>([]);
   const [teamRecords, setTeamRecords] = useState<Record<TeamScope, TeamRecordCard[]>>({ single: [], game: [], franchise: [] });
@@ -844,6 +865,20 @@ export default function RecordsPage() {
         };
 
         const apiPerPlayerSeasonTeam = new Map<string, Map<string, SeasonTeamBucket>>();
+        const goaliePerPlayerSeason = new Map<string, {
+          pKey: string;
+          seasonId: number;
+          gp: number;
+          wins: number;
+          shutouts: number;
+          saves: number;
+          shotsAgainst: number;
+          toiMinutes: number;
+          gaaWeighted: number;
+          svPctWeighted: number;
+          teams: string[];
+          logos: string[];
+        }>();
 
         archive.apiRows.forEach((row: any) => {
           const sid = Number(row.league_id ?? row.season_id ?? 0);
@@ -852,7 +887,6 @@ export default function RecordsPage() {
           if (isExcludedTeamSeason(sid, rowTid, row.team_name)) return;
 
           const pos = String(row.pos ?? row.position ?? row.pos_played ?? '').trim().toUpperCase();
-          if (pos === 'G') return;
 
           const pid = Number(row.player_id || 0);
           let rawName = String(row.player_name || row.name || '').trim();
@@ -863,6 +897,50 @@ export default function RecordsPage() {
               '';
           }
           if (!rawName || isInvalidPlayerName(rawName)) return;
+
+          if (pos === 'G') {
+            const gGp = Number(row.gp ?? row.games_played ?? 0);
+            if (gGp <= 0) return;
+            const gKey = registerDisplayName(rawName);
+            if (!gKey) return;
+            const gsKey = `${gKey}__${sid}`;
+            const tmMeta = rowTid > 0 ? teamById.get(rowTid) : undefined;
+            const tName = String(row.team_name || tmMeta?.name || '').trim();
+            const tLogo = String(row.logo_url || tmMeta?.logo || '').trim();
+            const gWins = Number(row.wins || 0);
+            const gSo = Number(row.shutouts || 0);
+            const gSaves = Number(row.total_saves || 0);
+            const gSa = Number(row.total_shots_against || 0);
+            const gToi = Number(row.toi_minutes || 0);
+            const gGaa = Number(row.gaa || 0);
+            const gSv = Number(row.sv_pct || 0);
+            const curG = goaliePerPlayerSeason.get(gsKey) || {
+              pKey: gKey,
+              seasonId: sid,
+              gp: 0,
+              wins: 0,
+              shutouts: 0,
+              saves: 0,
+              shotsAgainst: 0,
+              toiMinutes: 0,
+              gaaWeighted: 0,
+              svPctWeighted: 0,
+              teams: [],
+              logos: []
+            };
+            curG.gp += gGp;
+            curG.wins += gWins;
+            curG.shutouts += gSo;
+            curG.saves += gSaves;
+            curG.shotsAgainst += gSa;
+            curG.toiMinutes += gToi;
+            curG.gaaWeighted += gGaa * gGp;
+            curG.svPctWeighted += gSv * gGp;
+            if (tName && !curG.teams.includes(tName)) curG.teams.push(tName);
+            if (tLogo && !curG.logos.includes(tLogo)) curG.logos.push(tLogo);
+            goaliePerPlayerSeason.set(gsKey, curG);
+            return;
+          }
 
           const gp = Number(row.gp ?? row.games_played ?? 0);
           const goals = Number(row.total_goals ?? row.goals ?? 0);
@@ -1219,17 +1297,129 @@ export default function RecordsPage() {
         // Convert Map to array
         const aggregatedList = Array.from(playerAggMap.values());
 
+        // STAGE 2B: Combine all seasons for each goalie (pKey) into career + single-season highs
+        const goalieAggMap = new Map<string, any>();
+        Array.from(goaliePerPlayerSeason.values())
+          .sort((a, b) => a.seasonId - b.seasonId)
+          .forEach((gRow) => {
+            const { pKey, seasonId } = gRow;
+            const displayName = canonicalNameByKey.get(pKey) || pKey;
+            const sBadge = getSeasonBadgeLocal(seasonId);
+            const seasonGaa =
+              gRow.toiMinutes > 0 && gRow.shotsAgainst > 0
+                ? ((gRow.shotsAgainst - gRow.saves) * 15) / gRow.toiMinutes
+                : gRow.gp > 0
+                  ? gRow.gaaWeighted / gRow.gp
+                  : 0;
+            const seasonSv =
+              gRow.shotsAgainst > 0
+                ? gRow.saves / gRow.shotsAgainst
+                : gRow.gp > 0
+                  ? gRow.svPctWeighted / gRow.gp
+                  : 0;
+
+            const cur = goalieAggMap.get(pKey) || {
+              player_key: pKey,
+              player_name: displayName,
+              teams: [] as string[],
+              team_logos: [] as string[],
+              first_season: sBadge,
+              last_season: sBadge,
+              seasons_played: [] as number[],
+              goalie_games: 0,
+              goalie_wins: 0,
+              goalie_shutouts: 0,
+              goalie_saves: 0,
+              goalie_sa: 0,
+              goalie_toi: 0,
+              goalie_gaa_weighted: 0,
+              goalie_sv_weighted: 0,
+              max_season_goalie_wins: 0,
+              max_season_goalie_wins_season: '',
+              max_season_goalie_shutouts: 0,
+              max_season_goalie_shutouts_season: '',
+              min_season_goalie_gaa: 0,
+              min_season_goalie_gaa_season: '',
+              max_season_goalie_sv_pct: 0,
+              max_season_goalie_sv_pct_season: ''
+            };
+
+            cur.player_name = canonicalNameByKey.get(pKey) || cur.player_name;
+            gRow.teams.forEach((t) => { if (t && !cur.teams.includes(t)) cur.teams.push(t); });
+            gRow.logos.forEach((l) => { if (l && !cur.team_logos.includes(l)) cur.team_logos.push(l); });
+
+            cur.goalie_games += gRow.gp;
+            cur.goalie_wins += gRow.wins;
+            cur.goalie_shutouts += gRow.shutouts;
+            cur.goalie_saves += gRow.saves;
+            cur.goalie_sa += gRow.shotsAgainst;
+            cur.goalie_toi += gRow.toiMinutes;
+            cur.goalie_gaa_weighted += gRow.gaaWeighted;
+            cur.goalie_sv_weighted += gRow.svPctWeighted;
+
+            if (gRow.wins > cur.max_season_goalie_wins) {
+              cur.max_season_goalie_wins = gRow.wins;
+              cur.max_season_goalie_wins_season = sBadge;
+            }
+            if (gRow.shutouts > cur.max_season_goalie_shutouts) {
+              cur.max_season_goalie_shutouts = gRow.shutouts;
+              cur.max_season_goalie_shutouts_season = sBadge;
+            }
+            if (gRow.gp >= 15 && seasonGaa > 0 && (cur.min_season_goalie_gaa === 0 || seasonGaa < cur.min_season_goalie_gaa)) {
+              cur.min_season_goalie_gaa = Number(seasonGaa.toFixed(2));
+              cur.min_season_goalie_gaa_season = sBadge;
+            }
+            if (gRow.gp >= 15 && seasonSv > 0 && seasonSv > cur.max_season_goalie_sv_pct) {
+              cur.max_season_goalie_sv_pct = Number(seasonSv.toFixed(3));
+              cur.max_season_goalie_sv_pct_season = sBadge;
+            }
+
+            if (!cur.seasons_played.includes(seasonId)) cur.seasons_played.push(seasonId);
+            const minS = Math.min(...cur.seasons_played);
+            const maxS = Math.max(...cur.seasons_played);
+            cur.first_season = getSeasonBadgeLocal(minS);
+            cur.last_season = getSeasonBadgeLocal(maxS);
+            goalieAggMap.set(pKey, cur);
+          });
+
+        const goalieAggList = Array.from(goalieAggMap.values()).map((g) => {
+          const careerGaa =
+            g.goalie_games >= 30
+              ? (g.goalie_toi > 0 && g.goalie_sa > 0
+                  ? ((g.goalie_sa - g.goalie_saves) * 15) / g.goalie_toi
+                  : g.goalie_gaa_weighted / g.goalie_games)
+              : 0;
+          const careerSv =
+            g.goalie_games >= 30
+              ? (g.goalie_sa > 0 ? g.goalie_saves / g.goalie_sa : g.goalie_sv_weighted / g.goalie_games)
+              : 0;
+          return {
+            ...g,
+            goalie_gaa: careerGaa > 0 ? Number(careerGaa.toFixed(2)) : 0,
+            goalie_sv_pct: careerSv > 0 ? Number(careerSv.toFixed(3)) : 0
+          };
+        });
+
         // Helper to get formatted value & record season for any metric
         const getMetricRecordList = (metricKey: string) => {
-          const isSeasonStat = metricKey.startsWith('max_season_');
+          const isGoalieMetric = metricKey.includes('goalie_');
+          const isSeasonStat = metricKey.startsWith('max_season_') || metricKey.startsWith('min_season_');
           const isGameStat = metricKey.startsWith('max_game_');
+          const isAscMetric = metricKey === 'goalie_gaa' || metricKey === 'min_season_goalie_gaa';
+          const isGaaMetric = metricKey.endsWith('_gaa');
+          const isSvMetric = metricKey.endsWith('_sv_pct');
 
-          const list = [...aggregatedList].filter(p => (Number(p[metricKey]) || 0) > 0);
+          const baseSource = isGoalieMetric ? goalieAggList : aggregatedList;
+          const list = [...baseSource].filter(p => (Number(p[metricKey]) || 0) > 0);
 
           list.sort((a, b) => {
-            const diff = (Number(b[metricKey]) || 0) - (Number(a[metricKey]) || 0);
+            const av = Number(a[metricKey]) || 0;
+            const bv = Number(b[metricKey]) || 0;
+            const diff = isAscMetric ? av - bv : bv - av;
             if (diff !== 0) return diff;
-            return (Number(b.total_points) || 0) - (Number(a.total_points) || 0);
+            return isGoalieMetric
+              ? (Number(b.goalie_games) || 0) - (Number(a.goalie_games) || 0)
+              : (Number(b.total_points) || 0) - (Number(a.total_points) || 0);
           });
 
           return list.map((row, idx) => {
@@ -1247,6 +1437,13 @@ export default function RecordsPage() {
               recordSeason = `${seasonsCount} ${seasonsCount === 1 ? 'Season' : 'Seasons'} (${spanText})`;
             }
 
+            const rawVal = Number(row[metricKey] ?? 0);
+            const displayVal = isGaaMetric
+              ? rawVal.toFixed(2)
+              : isSvMetric
+                ? rawVal.toFixed(3).replace(/^0/, '')
+                : rawVal;
+
             return {
               rank: idx + 1,
               player_name: row.player_name,
@@ -1255,7 +1452,7 @@ export default function RecordsPage() {
                   ? row.teams.join(', ')
                   : 'League Alumni',
               team_logo: row.team_logos?.[row.team_logos.length - 1] || row.team_logos?.[0] || '',
-              value: row[metricKey] ?? 0,
+              value: displayVal,
               record_season: recordSeason,
               first_season: row.first_season,
               last_season: row.last_season,
@@ -1264,8 +1461,8 @@ export default function RecordsPage() {
           });
         };
 
-        // D. Build Leaderboard for Current Specific Record (strictly Top 10)
-        const currentRanked = getMetricRecordList(specificRecord).slice(0, 10);
+        // D. Build Leaderboard for Current Specific Record (store up to Top 50 so user can toggle Top 10 / Top 50)
+        const currentRanked = getMetricRecordList(specificRecord).slice(0, 50);
         setLeaderboard(currentRanked);
 
         // E. Build Summary Cards across all key metrics
@@ -1731,7 +1928,7 @@ export default function RecordsPage() {
                   const bv = Number(b[def.key]);
                   return def.dir === 'asc' ? av - bv : bv - av;
                 })
-                .slice(0, 5);
+                .slice(0, 50);
               return {
                 id: def.id,
                 label: def.label,
@@ -1932,7 +2129,8 @@ export default function RecordsPage() {
               { id: 'goals', label: 'Goals' },
               { id: 'assists', label: 'Assists' },
               { id: 'dominance', label: 'Dominance (Multi-Pt)' },
-              { id: 'games', label: 'Games & Milestones' }
+              { id: 'games', label: 'Games & Milestones' },
+              { id: 'goalie', label: 'Goaltending' }
             ].map(cat => (
               <button
                 key={cat.id}
@@ -2103,15 +2301,28 @@ export default function RecordsPage() {
                     className="h-6 w-auto object-contain"
                   />
                 )}
-                <span>{currentCategoryDef.label} — Top 10 Leaderboard ({leagueName})</span>
+                <span>{currentCategoryDef.label} — Top {leaderboardLimit} Leaderboard ({leagueName})</span>
               </h2>
               <p className="text-xs font-bold uppercase italic text-gray-600 mt-0.5">
-                All-time top 10 historical record holders in {leagueName}.
+                All-time top {leaderboardLimit} historical record holders in {leagueName}.
               </p>
             </div>
-            <span className="text-xs font-black uppercase text-black bg-yellow-300 px-2.5 py-1 border border-black rounded">
-              Top 10 Leaders
-            </span>
+            <div className="flex items-center border border-black rounded overflow-hidden shrink-0">
+              {([10, 50] as const).map((lim) => (
+                <button
+                  key={lim}
+                  type="button"
+                  onClick={() => setLeaderboardLimit(lim)}
+                  className={`px-3 py-1 text-xs font-black uppercase cursor-pointer transition ${
+                    leaderboardLimit === lim
+                      ? 'bg-yellow-300 text-black'
+                      : 'bg-white text-black hover:bg-neutral-100'
+                  }`}
+                >
+                  Top {lim}
+                </button>
+              ))}
+            </div>
           </div>
 
           {/* Mobile Swipe Notice */}
@@ -2143,7 +2354,7 @@ export default function RecordsPage() {
                     </td>
                   </tr>
                 ) : leaderboard.length > 0 ? (
-                  leaderboard.map((r, index) => {
+                  leaderboard.slice(0, leaderboardLimit).map((r, index) => {
                     const isFirst = r.rank === 1;
                     return (
                       <tr
@@ -2259,12 +2470,36 @@ export default function RecordsPage() {
                   </div>
 
                   {/* Action Link */}
-                  <div className="w-full md:w-auto text-right">
-                    <span className={`text-xs font-black uppercase tracking-wider ${
-                      isSelected ? 'text-black underline' : 'text-blue-700 hover:underline'
-                    }`}>
-                      {isSelected ? 'Currently Viewing' : 'View Top 10 &rarr;'}
-                    </span>
+                  <div className="w-full md:w-auto flex items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleSelectSpecificRecord(item.id);
+                        setLeaderboardLimit(10);
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                      }}
+                      className={`text-xs font-black uppercase tracking-wider cursor-pointer ${
+                        isSelected && leaderboardLimit === 10 ? 'text-black underline' : 'text-blue-700 hover:underline'
+                      }`}
+                    >
+                      Top 10
+                    </button>
+                    <span className="text-gray-400">|</span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleSelectSpecificRecord(item.id);
+                        setLeaderboardLimit(50);
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                      }}
+                      className={`text-xs font-black uppercase tracking-wider cursor-pointer ${
+                        isSelected && leaderboardLimit === 50 ? 'text-black underline' : 'text-emerald-800 hover:underline'
+                      }`}
+                    >
+                      Top 50 &rarr;
+                    </button>
                   </div>
                 </div>
               );
@@ -2360,10 +2595,22 @@ export default function RecordsPage() {
                     {visible.map((card) => {
                       const leader = card.top[0];
                       return (
-                        <div key={card.id} className="border border-black/20 rounded-sm bg-[#faf8f5] flex flex-col">
+                        <div
+                          key={card.id}
+                          onClick={() => setActiveTeamRecordModal({ card, limit: 10 })}
+                          className="border border-black/20 rounded-sm bg-[#faf8f5] flex flex-col cursor-pointer hover:border-black/50 hover:shadow-sm transition"
+                          title={`Click to view Top 10 / Top 50 for ${card.label}`}
+                        >
                           <div className="bg-black text-white px-3 py-1.5 flex items-center justify-between gap-2">
                             <span className="text-[11px] font-black uppercase tracking-wide truncate">{card.label}</span>
-                            <span className="text-[9px] font-mono font-black uppercase text-yellow-400 shrink-0">{card.unit}</span>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <span className="text-[9px] font-mono font-black uppercase text-yellow-400">{card.unit}</span>
+                              {card.top.length > 5 && (
+                                <span className="text-[8px] font-mono font-black uppercase bg-white/15 text-white px-1 py-0 rounded-xs">
+                                  Top {Math.min(50, card.top.length)}
+                                </span>
+                              )}
+                            </div>
                           </div>
                           <div className="flex items-center gap-3 px-3 py-2 bg-yellow-100 border-b border-black/20">
                             {leader.logo ? (
@@ -2380,7 +2627,7 @@ export default function RecordsPage() {
                             <div className="text-2xl font-mono font-black text-red-700 shrink-0">{leader.valueText}</div>
                           </div>
                           <ol className="divide-y divide-black/10 text-xs">
-                            {card.top.slice(1).map((row) => (
+                            {card.top.slice(1, 5).map((row) => (
                               <li key={row.rank} className="flex items-center gap-2 px-3 py-1">
                                 <span className="w-5 font-mono font-bold text-gray-500">#{row.rank}</span>
                                 {row.logo ? (
@@ -2407,6 +2654,70 @@ export default function RecordsPage() {
         </div>
       </section>
 
+
+      {/* Team Record Top 10 / Top 50 Modal */}
+      {activeTeamRecordModal && (
+        <div
+          className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4"
+          onClick={() => setActiveTeamRecordModal(null)}
+        >
+          <div
+            className="bg-white border border-black/30 rounded-sm w-full max-w-2xl max-h-[85vh] flex flex-col shadow-xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="bg-black text-white px-4 py-3 flex items-center justify-between gap-3">
+              <div>
+                <h3 className="text-sm sm:text-base font-black uppercase tracking-wide">
+                  {activeTeamRecordModal.card.label} ({leagueName})
+                </h3>
+                <p className="text-[10px] font-mono text-yellow-300 uppercase">
+                  Showing Top {Math.min(activeTeamRecordModal.limit, activeTeamRecordModal.card.top.length)} ({activeTeamRecordModal.card.unit})
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="flex items-center border border-white/30 rounded overflow-hidden">
+                  {([10, 50] as const).map((lim) => (
+                    <button
+                      key={lim}
+                      type="button"
+                      onClick={() => setActiveTeamRecordModal(prev => prev ? { ...prev, limit: lim } : null)}
+                      className={`px-2.5 py-1 text-[11px] font-black uppercase cursor-pointer ${
+                        activeTeamRecordModal.limit === lim ? 'bg-yellow-400 text-black' : 'bg-neutral-900 text-white hover:bg-neutral-800'
+                      }`}
+                    >
+                      Top {lim}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveTeamRecordModal(null)}
+                  className="text-xs font-black uppercase border border-white/40 px-2 py-1 hover:bg-white hover:text-black cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+            <div className="overflow-y-auto divide-y divide-black/10 text-xs">
+              {activeTeamRecordModal.card.top.slice(0, activeTeamRecordModal.limit).map((row) => (
+                <div key={row.rank} className={`flex items-center gap-3 px-4 py-2 ${row.rank === 1 ? 'bg-yellow-50 font-black' : ''}`}>
+                  <span className="w-7 font-mono font-black text-gray-500">#{row.rank}</span>
+                  {row.logo ? (
+                    <img src={row.logo} alt={row.abbr} className="w-5 h-5 object-contain shrink-0" />
+                  ) : (
+                    <span className="w-5 h-5 shrink-0" />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <div className="font-bold uppercase truncate">{row.name}</div>
+                    <div className="text-[10px] font-mono text-gray-600 truncate">{row.scope}</div>
+                  </div>
+                  <span className="font-mono font-black text-sm text-red-700 shrink-0">{row.valueText}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Footer Return Link */}
       <div className="pt-4 border-t-2 border-black flex flex-col sm:flex-row justify-between items-center gap-4 text-xs font-bold uppercase text-gray-600">

@@ -329,6 +329,7 @@ export default function AwardsPage() {
 
         // Map (league_id, player_id) -> season stats from api_stats_with_names
         const playerSeasonStatsMap = new Map<string, any>();
+        const careerStatsByName = new Map<string, { gp: number; g: number; a: number; pts: number; sog: number; chks: number; pim: number }>();
         const statsBySeason = new Map<number, any[]>();
         rawApiStats.forEach((s: any) => {
           const lid = Number(s.league_id);
@@ -338,6 +339,18 @@ export default function AwardsPage() {
             if (!playerMap.has(pid) && s.player_name) {
               playerMap.set(pid, { name: String(s.player_name).trim(), pos: String(s.pos_played || '').toUpperCase() });
             }
+          }
+          const cleanPName = String(s.player_name || '').trim().toLowerCase();
+          if (cleanPName && String(s.pos_played || '').toUpperCase() !== 'G') {
+            const c = careerStatsByName.get(cleanPName) || { gp: 0, g: 0, a: 0, pts: 0, sog: 0, chks: 0, pim: 0 };
+            c.gp += Number(s.gp) || 0;
+            c.g += Number(s.total_goals) || 0;
+            c.a += Number(s.total_assists) || 0;
+            c.pts += Number(s.total_points) || 0;
+            c.sog += Number(s.total_sog) || 0;
+            c.chks += Number(s.total_chks) || 0;
+            c.pim += Number(s.total_pim) || 0;
+            careerStatsByName.set(cleanPName, c);
           }
           if (lid) {
             const arr = statsBySeason.get(lid) || [];
@@ -430,7 +443,22 @@ export default function AwardsPage() {
           let statLine = '';
           const statBadges: Array<{ label: string; value: string }> = [];
 
-          if (def?.category === 'playoff_skater' && poStat && poStat.gp > 0) {
+          if (aid === 22 && pName) {
+            const cStat = careerStatsByName.get(pName.trim().toLowerCase());
+            if (cStat && cStat.gp > 0) {
+              statLine = `Career: ${cStat.gp} GP • ${cStat.g} G • ${cStat.a} A • ${cStat.pts} PTS • ${cStat.chks} CHK`;
+              statBadges.push(
+                { label: 'CAREER GP', value: String(cStat.gp) },
+                { label: 'G', value: String(cStat.g) },
+                { label: 'A', value: String(cStat.a) },
+                { label: 'PTS', value: String(cStat.pts) },
+                { label: 'CHK', value: String(cStat.chks) }
+              );
+            } else {
+              statLine = `${sBadge} Hall Of Fame Inductee`;
+              statBadges.push({ label: 'INDUCTED', value: sBadge });
+            }
+          } else if (def?.category === 'playoff_skater' && poStat && poStat.gp > 0) {
             statLine = `${poStat.gp} GP • ${poStat.g} G • ${poStat.a} A • ${poStat.pts} PTS (Playoffs)`;
             statBadges.push(
               { label: 'PO GP', value: String(poStat.gp) },
