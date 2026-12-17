@@ -5826,6 +5826,8 @@ class NHL95SaveStateBot(discord.Client):
                         mode_badge = "Playoffs" if result.get("gameMode") == "Playoffs" else "Regular Season"
                         target_boxscore_ch = self.find_boxscore_channel(message.channel, int(result["seasonId"]))
                         if target_boxscore_ch.id != message.channel.id:
+                            posted_to_target = False
+                            send_err_msg = ""
                             try:
                                 if not skip_single_boxscore:
                                     if result.get("boxscorePngBytes"):
@@ -5839,19 +5841,36 @@ class NHL95SaveStateBot(discord.Client):
                                 if is_last_att and result.get("standingsPngBytes"):
                                     st_att = discord.File(io.BytesIO(result["standingsPngBytes"]), filename="standings_leaders.png")
                                     await target_boxscore_ch.send(file=st_att)
+                                posted_to_target = True
                             except Exception as send_err:
+                                send_err_msg = str(send_err)
                                 print(f"   ⚠️ Could not post to #{target_boxscore_ch.name} ({send_err})")
+                                # Fallback: post boxscore directly in source channel so it is never lost
+                                try:
+                                    if not skip_single_boxscore:
+                                        if result.get("boxscorePngBytes"):
+                                            file_att = discord.File(io.BytesIO(result["boxscorePngBytes"]), filename="boxscore.png")
+                                            await message.reply(file=file_att, mention_author=False)
+                                        else:
+                                            await message.reply(embed=embed, mention_author=False)
+                                except Exception:
+                                    pass
                             if not skip_single_boxscore:
+                                status_tail = (
+                                    f"Boxscore & Standings posted in {target_boxscore_ch.mention}!"
+                                    if posted_to_target
+                                    else f"⚠️ Missing permission to post in {target_boxscore_ch.mention} ({send_err_msg[:80]}) — posted boxscore here instead."
+                                )
                                 confirm_text = (
                                     f"✅ **Save State Recorded to Database!** (`{att.filename}`)\n"
-                                    f"🏒 **{result['gameResults']}** • Game **#{result['gameId']}** ({mode_badge}) — "
-                                    f"Boxscore & Standings posted in {target_boxscore_ch.mention}!"
+                                    f"🏒 **{result['gameResults']}** • Game **#{result['gameId']}** ({mode_badge}) — {status_tail}"
                                 )
                                 try:
                                     await message.reply(content=confirm_text, mention_author=False)
                                 except Exception:
                                     pass
-                            print(f"   ✅ SUCCESS: Saved Game #{result['gameId']} ({result['gameResults']}) and posted boxscore + standings to #{target_boxscore_ch.name}!")
+                            if posted_to_target:
+                                print(f"   ✅ SUCCESS: Saved Game #{result['gameId']} ({result['gameResults']}) and posted boxscore + standings to #{target_boxscore_ch.name}!")
                         else:
                             try:
                                 if not skip_single_boxscore:
