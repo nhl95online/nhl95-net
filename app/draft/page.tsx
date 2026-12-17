@@ -324,13 +324,13 @@ const toDraftStickHandlingLevel = (val: any): number => {
 
 const getDraftHeatmapBadgeStyle = (level: number): { bg: string; text: string; border: string } => {
   switch (level) {
-    case 6: return { bg: '#15803d', text: '#ffffff', border: '#14532d' }; // Highest: Deep Green
-    case 5: return { bg: '#22c55e', text: '#ffffff', border: '#15803d' }; // High: Bright Green
-    case 4: return { bg: '#f59e0b', text: '#000000', border: '#b45309' }; // Middle-High: Amber-Orange
-    case 3: return { bg: '#ea580c', text: '#ffffff', border: '#9a3412' }; // Middle: Orange
-    case 2: return { bg: '#ef4444', text: '#ffffff', border: '#991b1b' }; // Low: Red
-    case 1: return { bg: '#b91c1c', text: '#ffffff', border: '#7f1d1d' }; // Lowest (1): Dark Red
-    default: return { bg: '#fecaca', text: '#991b1b', border: '#ef4444' }; // 0 / '-': Soft Red
+    case 6: return { bg: '#dcfce7', text: '#166534', border: '#86efac' }; // Highest: Clean Emerald Tint
+    case 5: return { bg: '#ecfdf5', text: '#15803d', border: '#a7f3d0' }; // High: Subtle Green Tint
+    case 4: return { bg: '#fef3c7', text: '#92400e', border: '#fde68a' }; // Middle-High: Soft Amber Tint
+    case 3: return { bg: '#f5f5f4', text: '#44403c', border: '#e7e5e4' }; // Middle: Neutral Stone
+    case 2: return { bg: '#fef2f2', text: '#991b1b', border: '#fecaca' }; // Low: Subtle Rose
+    case 1: return { bg: '#fee2e2', text: '#991b1b', border: '#fca5a5' }; // Lowest (1): Soft Red
+    default: return { bg: '#fafaf9', text: '#a8a29e', border: '#e7e5e4' }; // 0 / '-': Muted
   }
 };
 
@@ -4902,7 +4902,7 @@ export default function DraftPage() {
               const startIdx = Math.max(0, curIdx - 3);
               const tickerSlots = activeTickerRows.slice(startIdx, startIdx + 12);
               return (
-                <div className="bg-[#111318] text-white border-2 border-black shadow-[4px_4px_0px_rgba(0,0,0,1)] overflow-hidden">
+                <div className="bg-[#111318] text-white border border-black/25 shadow-xs overflow-hidden">
                   {/* Top Bar of Ticker */}
                   <div className="flex items-center justify-between gap-3 px-4 py-2 bg-black border-b border-neutral-800 font-mono">
                     <div className="flex items-center gap-2.5">
@@ -4953,13 +4953,13 @@ export default function DraftPage() {
                               setOverridePickSlot(slot);
                             }
                           }}
-                          className={`shrink-0 min-w-[270px] sm:min-w-[300px] px-4 py-3 border-2 text-left transition-all cursor-pointer flex items-center gap-3.5 ${
+                          className={`shrink-0 min-w-[215px] sm:min-w-[235px] px-3 py-2 border text-left transition-all cursor-pointer flex items-center gap-2.5 ${
                             isOnClock
-                              ? 'bg-amber-400 text-black border-white ring-2 ring-amber-300 shadow-[3px_3px_0px_rgba(0,0,0,1)]'
+                              ? 'bg-amber-400 text-black border-white ring-1 ring-amber-300 shadow-xs'
                               : isPassed
-                                ? 'bg-[#1c1b18] text-neutral-300 border-amber-700/70 opacity-85'
+                                ? 'bg-[#1c1b18] text-neutral-300 border-amber-700/60 opacity-85'
                                 : isFilled
-                                  ? 'bg-[#1a202c] hover:bg-[#242c3d] text-white border-emerald-500'
+                                  ? 'bg-[#1a202c] hover:bg-[#242c3d] text-white border-emerald-500/70'
                                   : 'bg-[#171920] hover:bg-[#20242e] text-neutral-200 border-neutral-700'
                           }`}
                         >
@@ -5048,7 +5048,7 @@ export default function DraftPage() {
               
               {/* LEFT COLUMN (7 COLS): NHL DRAFT PODIUM + TEAM ROSTER */}
               <div className="col-span-12 lg:col-span-7">
-                <div className="bg-[#fdfaf5] border-2 border-black shadow-[4px_4px_0px_rgba(0,0,0,1)] relative overflow-hidden">
+                <div className="bg-[#fdfaf5] border border-black/20 shadow-xs relative overflow-hidden">
                   {!isLoggedIn && (
                     <CoachLockOverlay
                       title="COACH SIGN-IN REQUIRED"
@@ -5512,56 +5512,12 @@ export default function DraftPage() {
                         </button>
                       </div>
 
-                      {/* TEAM NEEDS & LONGEVITY SCOUTING BAR */}
-                      {activeTeamNeeds.length > 0 && (
-                        <div className="bg-[#111318] text-white border-2 border-black px-3 py-2 font-mono">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="bg-amber-400 text-black text-[10px] font-black uppercase px-2 py-0.5 border border-black shrink-0">
-                              TEAM NEEDS
-                            </span>
-                            <div className="flex flex-wrap items-center gap-2 flex-1">
-                              {activeTeamNeeds.map(nd => (
-                                <button
-                                  key={`roster-${nd.id}`}
-                                  type="button"
-                                  onClick={() => setProspectPos(nd.pos)}
-                                  title={`Click to filter Top Available by ${nd.pos}`}
-                                  className={`text-left px-2.5 py-1 border transition-colors cursor-pointer flex items-center gap-1.5 flex-wrap ${
-                                    nd.priority === 'CRITICAL'
-                                      ? 'bg-red-950/90 hover:bg-red-900 border-red-400 text-white'
-                                      : nd.priority === 'HIGH'
-                                        ? 'bg-neutral-900 hover:bg-neutral-800 border-amber-400 text-white'
-                                        : 'bg-neutral-900 hover:bg-neutral-800 border-neutral-600 text-neutral-200'
-                                  }`}
-                                >
-                                  <span
-                                    className={`text-[9px] font-black uppercase px-1 py-0 border border-black ${
-                                      nd.pos === 'G'
-                                        ? 'bg-purple-300 text-purple-950'
-                                        : nd.pos === 'D'
-                                          ? 'bg-sky-300 text-sky-950'
-                                          : 'bg-amber-300 text-black'
-                                    }`}
-                                  >
-                                    {nd.pos}
-                                  </span>
-                                  <span className="text-[10.5px] font-black uppercase text-amber-300">
-                                    {nd.label}:
-                                  </span>
-                                  <span className="text-[10px] font-bold text-neutral-300">
-                                    {nd.reason}
-                                  </span>
-                                </button>
-                              ))}
-                            </div>
-                          </div>
-                        </div>
-                      )}
+                      {/* TEAM NEEDS & LONGEVITY SCOUTING BAR (already shown in podium above) */}
 
                       {/* SKATERS TABLE (FORWARDS & DEFENSEMEN) */}
                       {(rosterPosFilter === 'ALL' || rosterPosFilter === 'SKATERS') && (
                         <div className="space-y-1.5">
-                          <div className="bg-white border-2 border-black overflow-x-auto">
+                          <div className="bg-white border border-black/20 overflow-x-auto">
                       <table className="w-full text-left border-collapse text-xs min-w-[780px]">
                         <thead>
                           <tr className="bg-black text-white font-mono text-[10px] uppercase tracking-wider">
@@ -6116,8 +6072,8 @@ export default function DraftPage() {
               {/* RIGHT COLUMN (5 COLS): NHL CENTRAL SCOUTING BIG BOARD + WAR ROOM CHAT */}
               <div className="col-span-12 lg:col-span-5 flex flex-col gap-4">
                 {/* TOP AVAILABLE PLAYERS (CLEAN CENTRAL SCOUTING BIG BOARD) */}
-                <div className="bg-[#fdfaf5] border-2 border-black shadow-[4px_4px_0px_rgba(0,0,0,1)] flex flex-col overflow-hidden">
-                  <div className="bg-[#111827] text-white px-3.5 py-2.5 border-b-2 border-black flex items-center justify-between gap-2">
+                <div className="bg-[#fdfaf5] border border-black/20 shadow-xs flex flex-col overflow-hidden">
+                  <div className="bg-[#111827] text-white px-3.5 py-2 border-b border-black/20 flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
                       <Star className="w-4 h-4 text-amber-400 fill-amber-400 shrink-0" />
                       <div className="min-w-0">
@@ -6431,8 +6387,8 @@ export default function DraftPage() {
                 </div>
 
                 {/* BELOW TOP AVAILABLE PLAYERS: LIVE DRAFT WAR ROOM CHAT (EXACT SAME WIDTH) */}
-                <div className="bg-[#fdfaf5] border-2 border-black shadow-[4px_4px_0px_rgba(0,0,0,1)] flex flex-col overflow-hidden">
-                  <div className="bg-[#111827] text-white px-3.5 py-2.5 border-b-2 border-black flex items-center justify-between gap-2">
+                <div className="bg-[#fdfaf5] border border-black/20 shadow-xs flex flex-col overflow-hidden">
+                  <div className="bg-[#111827] text-white px-3.5 py-2 border-b border-black/20 flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <MessageSquare className="w-4 h-4 text-amber-400 shrink-0" />
                       <h3 className="text-xs font-black uppercase tracking-wider text-white">
