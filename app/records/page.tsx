@@ -1947,85 +1947,69 @@ export default function RecordsPage() {
       {/* 2.5 RECORD BOOK WATCH: TEAMS ON TRACK TO BEAT RECORD */}
       {/* ==================================================== */}
       {teamRecordWatch.length > 0 && (
-        <section className="mb-8">
-          <div className="bg-neutral-950 text-white border-4 border-black p-4 sm:p-6 shadow-md rounded-xs">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-neutral-800 pb-3 mb-4">
-              <div className="flex items-center gap-2.5">
-                <span className="h-3 w-3 rounded-full bg-emerald-400 animate-pulse" />
-                <div>
-                  <h2 className="text-lg sm:text-2xl font-black uppercase tracking-tight text-white">
-                    Record Book Watch — Teams On Track to Beat a Record
-                  </h2>
-                  <p className="text-xs text-neutral-400 font-serif italic">
-                    Live single-season pace projections comparing active clubs against all-time {leagueName} team benchmarks
-                  </p>
-                </div>
+        <section className="mb-5">
+          <div className="bg-neutral-950 text-white border border-black/30 rounded-sm px-3 py-2.5 shadow-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-800 pb-2 mb-2">
+              <div className="flex items-center gap-2">
+                <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+                <h2 className="text-xs sm:text-sm font-black uppercase tracking-wider text-white">
+                  Record Book Watch — {leagueName} Pace Tracker
+                </h2>
               </div>
-              <span className="bg-emerald-400 text-black font-mono font-black text-xs uppercase px-2.5 py-1 self-start sm:self-center">
-                LIVE PACE TRACKER
+              <span className="bg-emerald-400 text-black font-mono font-black text-[10px] uppercase px-2 py-0.5 rounded-xs">
+                LIVE PACE TRACKER ({teamRecordWatch.length})
               </span>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            <div className="divide-y divide-neutral-800/80">
               {teamRecordWatch.map((item, idx) => (
                 <div
                   key={idx}
-                  className="bg-neutral-900 border border-neutral-800 hover:border-emerald-400/70 p-3.5 flex flex-col justify-between transition-colors"
+                  className="py-1.5 px-1.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs font-mono hover:bg-neutral-900/80 transition-colors"
                 >
-                  <div>
-                    <div className="flex items-center justify-between gap-2 mb-2">
-                      <span className="text-[10px] font-mono font-black uppercase text-amber-400 tracking-wider">
-                        {item.category}
-                      </span>
-                      <span
-                        className={`text-[9px] font-mono font-black uppercase px-1.5 py-0.5 shrink-0 ${
-                          item.broken || item.onTrack
-                            ? 'bg-emerald-400 text-black'
-                            : 'bg-amber-400 text-black'
-                        }`}
-                      >
-                        {item.broken ? 'NEW RECORD 🏆' : item.onTrack ? 'ON TRACK TO BEAT 🔥' : 'CHASING RECORD ⚡'}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-2.5 mb-3">
-                      {item.teamLogo ? (
-                        <img
-                          src={item.teamLogo}
-                          alt={item.teamAbbr}
-                          className="w-8 h-8 object-contain bg-white/10 p-1 shrink-0"
-                        />
-                      ) : (
-                        <div className="w-8 h-8 bg-neutral-800 border border-neutral-700 flex items-center justify-center font-mono font-black text-xs text-amber-400 shrink-0">
-                          {item.teamAbbr}
-                        </div>
-                      )}
-                      <div className="min-w-0">
-                        <div className="font-black text-sm uppercase text-white truncate">
-                          {item.teamName} <span className="text-amber-400 font-mono text-xs">({item.teamAbbr})</span>
-                        </div>
-                        <div className="text-[11px] font-mono text-neutral-400 truncate">
-                          Coach: {item.coach} • {item.season}
-                        </div>
-                      </div>
-                    </div>
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span
+                      className={`text-[9px] font-black uppercase px-1.5 py-0.5 rounded-xs shrink-0 ${
+                        item.broken || item.onTrack
+                          ? 'bg-emerald-400 text-black'
+                          : 'bg-amber-400 text-black'
+                      }`}
+                    >
+                      {item.broken ? 'NEW 🏆' : item.onTrack ? 'ON PACE 🔥' : 'CHASING ⚡'}
+                    </span>
+                    <span className="text-[10px] font-black uppercase text-amber-400 shrink-0">
+                      {item.category}
+                    </span>
+                    <span className="text-neutral-600">•</span>
+                    {item.teamLogo && (
+                      <img
+                        src={item.teamLogo}
+                        alt={item.teamAbbr}
+                        className="w-4 h-4 object-contain shrink-0"
+                      />
+                    )}
+                    <span className="font-sans font-bold text-white truncate">
+                      {item.teamName} <span className="font-mono text-amber-300 text-[11px]">({item.teamAbbr})</span>
+                    </span>
+                    <span className="hidden md:inline text-[10px] text-neutral-400">
+                      • {item.coach} ({item.season})
+                    </span>
                   </div>
 
-                  <div className="bg-black/80 border border-neutral-800 p-2 text-xs font-mono space-y-1">
-                    <div className="flex items-center justify-between">
-                      <span className="text-neutral-400">CURRENT:</span>
+                  <div className="flex flex-wrap items-center gap-3 text-[11px] shrink-0">
+                    <span>
+                      <span className="text-neutral-400">NOW:</span>{' '}
                       <span className="text-white font-bold">{item.currentText}</span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-emerald-400 font-bold">SEASON PACE:</span>
+                    </span>
+                    <span>
+                      <span className="text-emerald-400 font-bold">PACE:</span>{' '}
                       <span className="text-emerald-300 font-black">{item.paceText}</span>
-                    </div>
-                    <div className="flex items-center justify-between border-t border-neutral-800 pt-1">
-                      <span className="text-amber-400">RECORD TO BEAT:</span>
-                      <span className="text-amber-300 font-bold">
-                        {item.recordText} <span className="text-neutral-500 text-[10px]">({item.holderText})</span>
-                      </span>
-                    </div>
+                    </span>
+                    <span>
+                      <span className="text-amber-400">REC:</span>{' '}
+                      <span className="text-amber-300 font-bold">{item.recordText}</span>{' '}
+                      <span className="text-neutral-500 text-[10px]">({item.holderText})</span>
+                    </span>
                   </div>
                 </div>
               ))}
