@@ -451,7 +451,7 @@ export default function TeamStatsPage() {
     try {
       // Parallel fetch of all essential tables matching StandingsPage & RecordPage architecture
       const [teamsRes, standingsRes, schedRes, gamestatsRes, masterRes, statsRes, coachesRes] = await Promise.all([
-        supabase.from('league_teams').select('team_id, team_name, abbreviation, logo_url, coach_id, conference, division, league_id').eq('league_id', numericLeagueId),
+        supabase.from('league_teams').select('team_id, team_name, abbreviation, logo_url, coach_id, league_id').eq('league_id', numericLeagueId),
         supabase.from('league_standings').select('*').eq('season_id', numericLeagueId),
         supabase.from('league_schedule').select('game_id, home_team_id, away_team_id, played, home_score, away_score, game_meta').eq('league_id', numericLeagueId).order('game_id', { ascending: true }),
         supabase.from('league_gamestats').select('*').eq('league_id', numericLeagueId),
@@ -499,8 +499,8 @@ export default function TeamStatsPage() {
           abbreviation: tInfo?.abbreviation || `TM${tId}`,
           logo_url: tInfo?.logo_url || '',
           coach_name: cName,
-          conference: tInfo?.conference || '',
-          division: tInfo?.division || '',
+          conference: '',
+          division: '',
           league_id: numericLeagueId,
           gp: 0,
           wins: 0,
@@ -575,8 +575,8 @@ export default function TeamStatsPage() {
               abbreviation: tInfo?.abbreviation || `TM${num}`,
               logo_url: tInfo?.logo_url || '',
               coach_name: cName,
-              conference: tInfo?.conference || '',
-              division: tInfo?.division || '',
+              conference: '',
+              division: '',
               league_id: numericLeagueId,
               gp: 0, wins: 0, losses: 0, ties: 0, otWins: 0, otLosses: 0, pts: 0, gf: 0, ga: 0, gd: 0,
               homeWins: 0, homeLosses: 0, homeTies: 0, awayWins: 0, awayLosses: 0, awayTies: 0,
