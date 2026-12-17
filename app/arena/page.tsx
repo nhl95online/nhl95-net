@@ -5148,7 +5148,7 @@ function ArenaContent() {
                 </button>
               ) : (
                 <Link
-                  href="/managers"
+                  href="/team?tab=coach"
                   className="py-1 px-2.5 bg-blue-700 hover:bg-blue-600 text-white font-mono text-[10px] font-bold uppercase rounded-xs shrink-0"
                 >
                   Profile
