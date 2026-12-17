@@ -13,18 +13,27 @@ run-name: "🏒 Discord Save State Bot — Live Shift (${{ github.event_name == 
 # Live status: https://prdfunbzqsvqlyiwmuqp.supabase.co/storage/v1/object/public/roms/bot-status/heartbeat-github.json
 
 on:
+  schedule:
+    - cron: '*/15 * * * *'
   workflow_dispatch:
     inputs:
       restart:
         description: 'Replace the running shift right away (true) or queue behind it (false)'
         required: false
         default: 'true'
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/discord_savestate_bot.py'
+      - 'lib/seasons/**'
+      - '.github/workflows/savestate_bot.yml'
 
 # Only one bot online at a time (two would double-post every reply).
-# Manual workflow_dispatch only so GitHub Actions does not double-post alongside the local PC bot.
+# Scheduled backups and automatic handoffs queue behind the live shift;
+# a code push or a manual "Run workflow" replaces the live shift so new code takes effect right away.
 concurrency:
   group: discord-savestate-bot
-  cancel-in-progress: ${{ inputs.restart != 'false' }}
+  cancel-in-progress: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.restart != 'false') }}
 
 permissions:
   contents: read
