@@ -115,30 +115,32 @@ function formatMessageToTickerBlurb(authorRaw: string, textRaw: string, channelN
   return `${author} SUGGESTS ${base}, ${suffix}`;
 }
 
-const ACTIVE_LEAGUE_ID = 40;
-const ACTIVE_LEAGUE_CODE = 'W18';
-const PREVIOUS_SEASON_REGEX = /\b(W0[1-9]|W1[0-7]|Q0[1-9]|Q1[0-9]|S0[1-9]|S1[0-7]|201[0-2])\b/i;
+const ACTIVE_LEAGUE_ID = 41;
+const ACTIVE_LEAGUE_CODE = 'W19';
+const PREVIOUS_SEASON_REGEX = /\b(W0[1-9]|W1[0-8]|Q0[1-9]|Q1[0-9]|S0[1-9]|S1[0-8]|201[0-3])\b/i;
 
 async function fetchScoresSeriesAndTradesBlurbs(): Promise<{
   scoreAndSeriesBlurbs: string[];
   bigTradeBlurbs: string[];
+  trendBlurbs: string[];
 }> {
   const scoreAndSeriesBlurbs: string[] = [];
   const bigTradeBlurbs: string[] = [];
+  const trendBlurbs: string[] = [];
 
   try {
-    const [teamsRes, coachesRes, gamesRes, poGamesRes, tradesRes] = await Promise.all([
-      supabase.from('league_teams').select('*'),
-      supabase.from('league_coaches').select('*'),
+    const [teamsRes, coachesRes, gamesRes, poGamesRes, tradesRes, standingsRes, apiStatsRes] = await Promise.all([
+      supabase.from('league_teams').select('team_id, team_name, abbreviation, coach_id, league_id').eq('league_id', ACTIVE_LEAGUE_ID),
+      supabase.from('league_coaches').select('coach_id, coach_name'),
       supabase
         .from('league_gamestats')
-        .select('*')
+        .select('game_id, league_id, home_team_id, away_team_id, home_score, away_score, game_meta')
         .eq('league_id', ACTIVE_LEAGUE_ID)
         .order('game_id', { ascending: false })
-        .limit(45),
+        .limit(80),
       supabase
         .from('league_playoff_gamestats')
-        .select('*')
+        .select('game_id, league_id, home_team_id, away_team_id, home_score, away_score, round')
         .eq('league_id', ACTIVE_LEAGUE_ID)
         .order('game_id', { ascending: false })
         .limit(25)
@@ -149,6 +151,17 @@ async function fetchScoresSeriesAndTradesBlurbs(): Promise<{
         .eq('lg', ACTIVE_LEAGUE_CODE)
         .order('trade id', { ascending: false })
         .limit(12),
+      supabase
+        .from('league_standings')
+        .select('team_id, gp, w, l, t, otl, pts, gf, ga')
+        .eq('season_id', ACTIVE_LEAGUE_ID)
+        .order('pts', { ascending: false })
+        .limit(20),
+      supabase
+        .from('api_stats_with_names')
+        .select('player_name, team_id, pos_played, gp, total_goals, total_assists, total_points, wins, gaa, sv_pct')
+        .eq('league_id', ACTIVE_LEAGUE_ID)
+        .limit(400),
     ]);
 
     const coachMap = new Map<number, string>();
@@ -367,9 +380,94 @@ async function fetchScoresSeriesAndTradesBlurbs(): Promise<{
       );
       if (bigTradeBlurbs.length >= 6) break;
     }
+    // 4. Recent Trends: Hot/Cold Streaks, Last-5 Form, Standings Race & Player/Goalie Leaders
+    const teamOutcomes = new Map<number, Array<'W' | 'L' | 'T'>>();
+    [...(gamesRes.data || [])]
+      .sort((a: any, b: any) => Number(a.game_id || 0) - Number(b.game_id || 0))
+      .forEach((g: any) => {
+        const hId = Number(g.home_team_id || 0);
+        const aId = Number(g.away_team_id || 0);
+        const hS = Number(g.home_score ?? 0);
+        const aS = Number(g.away_score ?? 0);
+        if (!hId || !aId || (hS === 0 && aS === 0)) return;
+        const hArr = teamOutcomes.get(hId) || [];
+        const aArr = teamOutcomes.get(aId) || [];
+        if (hS > aS) {
+          hArr.push('W');
+          aArr.push('L');
+        } else if (aS > hS) {
+          hArr.push('L');
+          aArr.push('W');
+        } else {
+          hArr.push('T');
+          aArr.push('T');
+        }
+        teamOutcomes.set(hId, hArr);
+        teamOutcomes.set(aId, aArr);
+      });
+
+    teamOutcomes.forEach((arr, tid) => {
+      const tm = teamMap.get(tid);
+      if (!tm || arr.length < 3) return;
+      const last = arr[arr.length - 1];
+      let streakLen = 0;
+      for (let i = arr.length - 1; i >= 0; i--) {
+        if (arr[i] === last) streakLen++;
+        else break;
+      }
+      if (last === 'W' && streakLen >= 3) {
+        trendBlurbs.push(
+          `🔥 HOT STREAK [${ACTIVE_LEAGUE_CODE}]: ${tm.name} (${tm.abbr}) RIDING A ${streakLen}-GAME WIN STREAK — COACH ${tm.coach} DIALED IN`
+        );
+      } else if (last === 'L' && streakLen >= 3) {
+        trendBlurbs.push(
+          `❄️ COLD SNAP [${ACTIVE_LEAGUE_CODE}]: ${tm.name} (${tm.abbr}) DROPS ${streakLen} STRAIGHT — COACH ${tm.coach} LOOKING FOR ANSWERS`
+        );
+      } else if (arr.length >= 5) {
+        const last5 = arr.slice(-5);
+        const w5 = last5.filter((x) => x === 'W').length;
+        if (w5 >= 4) {
+          trendBlurbs.push(
+            `📈 TRENDING UP [${ACTIVE_LEAGUE_CODE}]: ${tm.name} (${tm.abbr}) TAKES ${w5} OF LAST 5 GAMES`
+          );
+        }
+      }
+    });
+
+    const playedStandings = (standingsRes.data || []).filter((s: any) => Number(s.gp || 0) > 0);
+    if (playedStandings.length >= 3) {
+      const top3 = playedStandings.slice(0, 3).map((s: any, idx: number) => {
+        const tm = teamMap.get(Number(s.team_id));
+        const abbr = tm?.abbr || `TM${s.team_id}`;
+        return `#${idx + 1} ${abbr} (${s.pts} PTS, ${s.w}-${s.l}-${s.t})`;
+      });
+      trendBlurbs.push(`📊 ${ACTIVE_LEAGUE_CODE} STANDINGS PACE: ${top3.join(' • ')}`);
+    }
+
+    const skaters = (apiStatsRes.data || []).filter((p: any) => String(p.pos_played || '').toUpperCase() !== 'G' && Number(p.gp || 0) > 0);
+    skaters.sort((a: any, b: any) => Number(b.total_points || 0) - Number(a.total_points || 0) || Number(b.total_goals || 0) - Number(a.total_goals || 0));
+    if (skaters[0]) {
+      const p = skaters[0];
+      const tm = teamMap.get(Number(p.team_id));
+      trendBlurbs.push(
+        `🏒 ${ACTIVE_LEAGUE_CODE} SCORING LEADER: ${String(p.player_name).toUpperCase()} (${tm?.abbr || 'W19'}) — ${p.total_points} PTS (${p.total_goals}G, ${p.total_assists}A) IN ${p.gp} GP`
+      );
+    }
+
+    const goalies = (apiStatsRes.data || []).filter((p: any) => String(p.pos_played || '').toUpperCase() === 'G' && Number(p.gp || 0) >= 3);
+    goalies.sort((a: any, b: any) => Number(a.gaa ?? 99) - Number(b.gaa ?? 99) || Number(b.wins || 0) - Number(a.wins || 0));
+    if (goalies[0]) {
+      const g = goalies[0];
+      const tm = teamMap.get(Number(g.team_id));
+      const svStr = g.sv_pct != null ? Number(g.sv_pct).toFixed(3).replace(/^0/, '') : '--';
+      const gaaStr = g.gaa != null ? Number(g.gaa).toFixed(2) : '--';
+      trendBlurbs.push(
+        `🥅 ${ACTIVE_LEAGUE_CODE} CREASE LEADER: ${String(g.player_name).toUpperCase()} (${tm?.abbr || 'W19'}) — ${g.wins}W • ${gaaStr} GAA • ${svStr} SV%`
+      );
+    }
   } catch {}
 
-  return { scoreAndSeriesBlurbs, bigTradeBlurbs };
+  return { scoreAndSeriesBlurbs, bigTradeBlurbs, trendBlurbs };
 }
 
 let cachedTicker: { ts: number; items: string[] } | null = null;
@@ -514,12 +612,13 @@ export async function GET() {
       }
     }
 
-    const { scoreAndSeriesBlurbs, bigTradeBlurbs } = await dbTickerPromise;
+    const { scoreAndSeriesBlurbs, bigTradeBlurbs, trendBlurbs } = await dbTickerPromise;
 
-    // Interleave Updated Scores & Series Wins, Big Trades, Upcoming Events, and Discord Banter
+    // Interleave Updated Scores & Series Wins, Recent Trends, Big Trades, Upcoming Events, and Discord Banter
     const finalItems: string[] = [];
     const maxLen = Math.max(
       scoreAndSeriesBlurbs.length,
+      trendBlurbs.length,
       bigTradeBlurbs.length,
       eventBlurbs.length,
       commentItems.length,
@@ -527,11 +626,15 @@ export async function GET() {
     );
 
     let sIdx = 0;
+    let trIdx = 0;
     let tIdx = 0;
     let eIdx = 0;
     let cIdx = 0;
 
     for (let step = 0; step < maxLen * 2; step++) {
+      if (trIdx < trendBlurbs.length) {
+        finalItems.push(trendBlurbs[trIdx++]);
+      }
       if (sIdx < scoreAndSeriesBlurbs.length) {
         finalItems.push(scoreAndSeriesBlurbs[sIdx++]);
       }
