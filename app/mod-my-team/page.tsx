@@ -1284,82 +1284,9 @@ export default function ModMyTeamPage() {
           </h1>
         </header>
 
-        {/* Top Selector Bar: League, Team, and Submit Actions */}
-        <div className="bg-black text-white border border-black p-2.5 sm:p-3 mb-4 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 font-sans">
-          <div className="flex flex-wrap items-center gap-3">
-            {/* League Toggle */}
-            <div className="flex items-center border border-zinc-700 bg-zinc-900">
-              <button
-                type="button"
-                onClick={() => setSelectedLeague('W')}
-                className={`px-3 py-1.5 text-xs font-black uppercase cursor-pointer transition ${
-                  selectedLeague === 'W'
-                    ? 'bg-amber-400 text-black'
-                    : 'text-zinc-300 hover:text-white'
-                }`}
-              >
-                W League (W19 Prep)
-              </button>
-              <button
-                type="button"
-                onClick={() => setSelectedLeague('O')}
-                className={`px-3 py-1.5 text-xs font-black uppercase cursor-pointer transition ${
-                  selectedLeague === 'O'
-                    ? 'bg-amber-400 text-black'
-                    : 'text-zinc-300 hover:text-white'
-                }`}
-              >
-                Original 6 (O02 Prep)
-              </button>
-            </div>
-
-            {/* Team Selector */}
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] font-black uppercase tracking-wider text-amber-400">
-                SELECT CLUB:
-              </span>
-              <select
-                value={selectedTeamId}
-                onChange={(e) => setSelectedTeamId(e.target.value)}
-                className="bg-zinc-900 text-white border border-zinc-600 px-3 py-1.5 text-xs font-black uppercase outline-none cursor-pointer"
-              >
-                {teams.map((t) => (
-                  <option key={t.team_id} value={t.team_id}>
-                    {t.team_name} ({t.abbreviation}) — Coach: {t.coach_name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          {/* Action Buttons */}
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={handleCopyForDiscord}
-              className="px-3 py-2 bg-zinc-800 hover:bg-zinc-700 text-white border border-zinc-600 text-xs font-black uppercase tracking-wider flex items-center gap-1.5 cursor-pointer transition"
-            >
-              {copied ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
-              <span>{copied ? 'Copied NOSE & Lineup!' : 'Copy Sheet for Discord'}</span>
-            </button>
-
-            <button
-              type="button"
-              disabled={submitting}
-              onClick={handleSubmitToDiscord}
-              className="px-4 py-2 bg-amber-400 hover:bg-amber-300 text-black border border-black text-xs font-black uppercase tracking-wider flex items-center gap-1.5 cursor-pointer transition shadow-sm"
-            >
-              <Send className="w-4 h-4" />
-              <span>
-                {submitting ? 'Submitting to Discord...' : 'Submit Brand & Lineup to Discord'}
-              </span>
-            </button>
-          </div>
-        </div>
-
         {submitBanner && (
           <div
-            className={`mb-6 p-3 border-2 border-black font-sans text-xs font-black uppercase tracking-wider flex items-center justify-between ${
+            className={`mb-4 p-3 border border-black font-sans text-xs font-black uppercase tracking-wider flex items-center justify-between ${
               submitBanner.ok ? 'bg-emerald-950 text-emerald-300' : 'bg-amber-100 text-black'
             }`}
           >
@@ -1381,10 +1308,120 @@ export default function ModMyTeamPage() {
           </div>
         )}
 
-        {/* Centered NOSE Strips Studio */}
-        <div className="max-w-4xl mx-auto">
-          {/* AUTHENTIC NOSE "STRIPS" WINDOW REPLICA */}
-          <section className="bg-[#f0f0f0] border border-black/30 shadow-xs font-sans text-black select-none">
+        {/* 2-Column Layout: Narrow Left Sidebar (Controls) + Wide Right (NOSE Strips Editor) */}
+        <div className="grid grid-cols-1 lg:grid-cols-[270px_minmax(0,1fr)] gap-4 items-start">
+          {/* LEFT NARROW COLUMN: LEAGUE, CLUB DROPDOWN, DISCORD ACTIONS & NOTES */}
+          <aside className="space-y-3 font-sans">
+            <div className="bg-black text-white border border-black p-3 space-y-3">
+              {/* League Toggle */}
+              <div>
+                <div className="text-[10px] font-black uppercase tracking-wider text-amber-400 mb-1.5">
+                  League
+                </div>
+                <div className="grid grid-cols-2 border border-zinc-700 bg-zinc-900">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedLeague('W')}
+                    className={`px-2 py-1.5 text-[11px] font-black uppercase cursor-pointer transition ${
+                      selectedLeague === 'W'
+                        ? 'bg-amber-400 text-black'
+                        : 'text-zinc-300 hover:text-white'
+                    }`}
+                  >
+                    W League
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedLeague('O')}
+                    className={`px-2 py-1.5 text-[11px] font-black uppercase cursor-pointer transition ${
+                      selectedLeague === 'O'
+                        ? 'bg-amber-400 text-black'
+                        : 'text-zinc-300 hover:text-white'
+                    }`}
+                  >
+                    Original 6
+                  </button>
+                </div>
+              </div>
+
+              {/* Team Selector */}
+              <div>
+                <label className="block text-[10px] font-black uppercase tracking-wider text-amber-400 mb-1.5">
+                  Select Club
+                </label>
+                <select
+                  value={selectedTeamId}
+                  onChange={(e) => setSelectedTeamId(e.target.value)}
+                  className="w-full bg-zinc-900 text-white border border-zinc-600 px-2.5 py-2 text-xs font-black uppercase outline-none cursor-pointer"
+                >
+                  {teams.map((t) => (
+                    <option key={t.team_id} value={t.team_id}>
+                      {t.team_name} ({t.abbreviation}) — {t.coach_name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Action Buttons */}
+              <div className="space-y-2 pt-1 border-t border-zinc-800">
+                <button
+                  type="button"
+                  onClick={handleCopyForDiscord}
+                  className="w-full px-3 py-2 bg-zinc-800 hover:bg-zinc-700 text-white border border-zinc-600 text-[11px] font-black uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer transition"
+                >
+                  {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                  <span>{copied ? 'Copied NOSE Sheet!' : 'Copy for Discord'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={handleSubmitToDiscord}
+                  className="w-full px-3 py-2 bg-amber-400 hover:bg-amber-300 text-black border border-black text-[11px] font-black uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer transition shadow-sm"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  <span>
+                    {submitting ? 'Submitting...' : 'Submit to Discord'}
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            {/* Optional Offseason Rebrand / Team Brand Notes (Collapsible) */}
+            <div className="bg-white border border-black/25 p-3 shadow-xs">
+              <button
+                type="button"
+                onClick={() => setShowBrandNotes((o) => !o)}
+                className="w-full flex items-center justify-between text-[11px] font-black uppercase tracking-wider cursor-pointer"
+              >
+                <span>📝 Rebrand / Notes</span>
+                <span className="text-[10px] text-neutral-600">
+                  {showBrandNotes ? '▴ Hide' : '▾ Open'}
+                </span>
+              </button>
+              {showBrandNotes && (
+                <div className="mt-2.5 space-y-2">
+                  <input
+                    type="text"
+                    value={rebrandName}
+                    onChange={(e) => setRebrandName(e.target.value)}
+                    placeholder="New Team Name / Abbr..."
+                    className="w-full bg-white border border-black/40 px-2 py-1.5 text-xs font-bold outline-none"
+                  />
+                  <textarea
+                    rows={3}
+                    value={brandNotes}
+                    onChange={(e) => setBrandNotes(e.target.value)}
+                    placeholder="Center ice logo, jersey style, or ROM notes..."
+                    className="w-full bg-white border border-black/40 px-2 py-1.5 text-xs font-medium outline-none"
+                  />
+                </div>
+              )}
+            </div>
+          </aside>
+
+          {/* RIGHT WIDE COLUMN: AUTHENTIC NOSE "STRIPS" WINDOW REPLICA */}
+          <section className="bg-[#f0f0f0] border border-black/30 shadow-xs font-sans text-black select-none min-w-0">
             {/* Classic Windows / NOSE Title Bar */}
             <div className="bg-gradient-to-b from-[#d4e4f7] via-[#b8d0eb] to-[#9cbbe0] border-b border-[#707070] px-2.5 py-1.5 flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -1888,37 +1925,6 @@ export default function ModMyTeamPage() {
                 </div>
               </div>
 
-              {/* Optional Offseason Rebrand / Team Brand Notes (Collapsible) */}
-              <div className="bg-[#f4f1ea] border border-black/30 p-2.5">
-                <button
-                  type="button"
-                  onClick={() => setShowBrandNotes((o) => !o)}
-                  className="w-full flex items-center justify-between text-[11px] font-black uppercase tracking-wider cursor-pointer"
-                >
-                  <span>📝 Rebrand / ROM Notes (Optional)</span>
-                  <span className="text-[10px] text-neutral-600">
-                    {showBrandNotes ? '▴ Hide' : '▾ Open'}
-                  </span>
-                </button>
-                {showBrandNotes && (
-                  <div className="mt-2 space-y-2">
-                    <input
-                      type="text"
-                      value={rebrandName}
-                      onChange={(e) => setRebrandName(e.target.value)}
-                      placeholder="Optional New Team Name / Abbreviation (leave blank if keeping current)"
-                      className="w-full bg-white border border-black px-2.5 py-1.5 text-xs font-bold outline-none"
-                    />
-                    <textarea
-                      rows={2}
-                      value={brandNotes}
-                      onChange={(e) => setBrandNotes(e.target.value)}
-                      placeholder="Center ice logo notes, jersey template style, or special ROM instructions..."
-                      className="w-full bg-white border border-black px-2.5 py-1.5 text-xs font-medium outline-none"
-                    />
-                  </div>
-                )}
-              </div>
             </div>
           </section>
         </div>
