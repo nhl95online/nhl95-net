@@ -227,6 +227,7 @@ interface WinnerEntry {
   team_name: string;
   team_abbr: string;
   team_logo: string | null;
+  image_url?: string;
   stat_line: string;
   stat_badges: Array<{ label: string; value: string }>;
 }
@@ -567,6 +568,20 @@ export default function AwardsPage() {
           );
           if (entry) {
             winnersByAwardSeason.set(`${aid}-${lid}`, entry);
+          } else if (aid === 17 && row.trophy_image_url) {
+            const sBadge = W_SEASON_MAP[lid] || `W${String(lid).padStart(2, '0')}`;
+            winnersByAwardSeason.set(`${aid}-${lid}`, {
+              league_id: lid,
+              season_badge: sBadge,
+              winner_name: row.description || 'Hottest Babe',
+              subtitle_name: `${sBadge} Featured Showcase`,
+              team_name: 'W League Showcase',
+              team_abbr: sBadge,
+              team_logo: null,
+              image_url: row.trophy_image_url,
+              stat_line: `${sBadge} Featured Showcase`,
+              stat_badges: [{ label: 'SEASON', value: sBadge }]
+            });
           }
         });
 
@@ -789,6 +804,7 @@ export default function AwardsPage() {
             const selectedIdx = seasonIdx !== -1 ? seasonIdx : (selectedWinnerIndexByAward[award.award_id] ?? 0);
             const activeWinner = award.winners[selectedIdx] || award.winners[0];
             const isLatest = selectedIdx === 0;
+            const displayTrophyUrl = activeWinner?.image_url || award.trophy_image_url;
 
             return (
               <div
@@ -812,14 +828,20 @@ export default function AwardsPage() {
                   {/* Main Winner Showcase */}
                   <div className="p-2.5 sm:p-3">
                     <div className="flex gap-2.5 items-center mb-2">
-                      {award.trophy_image_url ? (
-                        <div className="w-14 h-14 bg-white border border-black/20 p-1 flex items-center justify-center shrink-0">
+                      {displayTrophyUrl ? (
+                        <a
+                          href={displayTrophyUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="w-14 h-14 bg-white border border-black/20 p-1 flex items-center justify-center shrink-0 hover:opacity-90"
+                          title="Click to open full image"
+                        >
                           <img
-                            src={award.trophy_image_url}
+                            src={displayTrophyUrl}
                             alt={award.award_name}
                             className="w-full h-full object-contain"
                           />
-                        </div>
+                        </a>
                       ) : (
                         <div className="w-14 h-14 bg-neutral-100 border border-black/20 flex items-center justify-center shrink-0">
                           <Trophy className="w-7 h-7 text-yellow-600" />
