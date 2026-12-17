@@ -5050,12 +5050,12 @@ export default function DraftPage() {
                                 type="button"
                                 onClick={() => setProspectPos(nd.pos)}
                                 title={`${nd.reason} (Click to filter Top Available ${nd.pos})`}
-                                className={`text-[9.5px] font-black uppercase px-1.5 py-0.5 border cursor-pointer transition-colors ${
+                                className={`text-[9.5px] font-bold uppercase px-1.5 py-0.5 border rounded-xs cursor-pointer transition-colors ${
                                   nd.priority === 'CRITICAL'
-                                    ? 'bg-red-900/90 hover:bg-red-800 text-amber-200 border-red-400'
+                                    ? 'bg-red-500/20 hover:bg-red-500/30 text-red-200 border-red-400/40'
                                     : nd.priority === 'HIGH'
-                                      ? 'bg-amber-400/20 hover:bg-amber-400/30 text-amber-300 border-amber-400/70'
-                                      : 'bg-neutral-800 hover:bg-neutral-700 text-neutral-200 border-neutral-600'
+                                      ? 'bg-amber-400/15 hover:bg-amber-400/25 text-amber-200 border-amber-400/40'
+                                      : 'bg-white/10 hover:bg-white/20 text-neutral-200 border-white/20'
                                 }`}
                               >
                                 [{nd.pos}] {nd.label}
@@ -5151,7 +5151,7 @@ export default function DraftPage() {
                   </div>
 
                   {/* MAKE SELECTION BAR */}
-                  <div className="p-3.5 bg-[#fff9e6] border-b-2 border-black">
+                  <div className="p-3 bg-[#fff9e6] border-b border-black/15">
                     <form onSubmit={handleSubmitPick} className="space-y-2">
                       {coachSelectedPlayer && (() => {
                         const selParsed = extractDraftPlayerRatings(
@@ -5209,7 +5209,7 @@ export default function DraftPage() {
                                 ? 'DRAFT IS ON STANDBY UNTIL COMMISSIONER STARTS DRAFT'
                                 : `SEARCH ${rookieClassYear} PROSPECTS & FREE AGENTS (${availableRookies.length} AVAILABLE)...`
                             }
-                            className="w-full h-full bg-white border-2 border-black pl-9 pr-3 py-2 text-xs font-bold uppercase focus:outline-none focus:bg-yellow-50 font-sans disabled:bg-neutral-100 disabled:text-neutral-400"
+                            className="w-full h-full bg-white border border-black/25 pl-9 pr-3 py-2 text-xs font-bold uppercase focus:outline-none focus:bg-yellow-50 font-sans disabled:bg-neutral-100 disabled:text-neutral-400"
                           />
                         </div>
 
@@ -5217,7 +5217,7 @@ export default function DraftPage() {
                           <button
                             type="submit"
                             disabled={isSubmitting || draftLockStatus.isLocked || !coachSelectedPlayer || !nextEmptyPickSlot.teamId || !coachMayPickNow}
-                            className="flex-1 bg-black text-amber-300 hover:bg-neutral-800 disabled:opacity-40 disabled:cursor-not-allowed border-2 border-black py-2 px-3 text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                            className="flex-1 bg-black text-amber-300 hover:bg-neutral-800 disabled:opacity-40 disabled:cursor-not-allowed border border-black/30 py-2 px-3 text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer"
                           >
                             {draftLockStatus.isLocked ? (
                               <>
@@ -5362,9 +5362,9 @@ export default function DraftPage() {
                               key={`roster-pos-tab-${tab.key}`}
                               type="button"
                               onClick={() => setRosterPosFilter(tab.key)}
-                              className={`px-2 py-1 text-[10px] font-black uppercase border border-black cursor-pointer ${
+                              className={`px-2 py-1 text-[10px] font-black uppercase border border-black/20 rounded-xs cursor-pointer ${
                                 rosterPosFilter === tab.key
-                                  ? 'bg-black text-amber-300'
+                                  ? 'bg-black text-amber-300 border-black'
                                   : 'bg-white text-black hover:bg-neutral-100'
                               }`}
                             >
@@ -5387,9 +5387,9 @@ export default function DraftPage() {
                                 setExpandedRosterPlayerKeys(new Set(allKeys));
                               }
                             }}
-                            className={`px-2 py-1 text-[10px] font-black uppercase border border-black cursor-pointer flex items-center gap-1 ${
+                            className={`px-2 py-1 text-[10px] font-black uppercase border border-black/20 rounded-xs cursor-pointer flex items-center gap-1 ${
                               showRosterCareerSeasons
-                                ? 'bg-emerald-700 text-white'
+                                ? 'bg-emerald-700 text-white border-emerald-800'
                                 : 'bg-white text-black hover:bg-neutral-100'
                             }`}
                           >
@@ -6037,11 +6037,11 @@ export default function DraftPage() {
                           key={`top-avail-type-${t.key}`}
                           type="button"
                           onClick={() => setProspectTypeFilter(t.key)}
-                          className={`px-2 py-0.5 text-[10px] font-mono font-black uppercase border border-black cursor-pointer ${
+                          className={`px-2 py-0.5 text-[10px] font-mono font-black uppercase border border-black/20 rounded-xs cursor-pointer ${
                             prospectTypeFilter === t.key
                               ? t.key === 'DROPPED_FA'
-                                ? 'bg-emerald-700 text-white'
-                                : 'bg-black text-white'
+                                ? 'bg-emerald-700 text-white border-emerald-800'
+                                : 'bg-black text-white border-black'
                               : t.key === 'DROPPED_FA'
                                 ? 'bg-emerald-50 text-emerald-900 hover:bg-emerald-100'
                                 : 'bg-white text-black hover:bg-neutral-100'
@@ -6057,9 +6057,9 @@ export default function DraftPage() {
                           key={`top-avail-pos-${pos}`}
                           type="button"
                           onClick={() => setProspectPos(pos)}
-                          className={`px-1.5 py-0.5 text-[10px] font-mono font-black uppercase border border-black cursor-pointer ${
+                          className={`px-1.5 py-0.5 text-[10px] font-mono font-black uppercase border border-black/20 rounded-xs cursor-pointer ${
                             prospectPos === pos
-                              ? 'bg-amber-300 text-black'
+                              ? 'bg-amber-300 text-black border-amber-500'
                               : 'bg-white text-black hover:bg-neutral-100'
                           }`}
                         >
