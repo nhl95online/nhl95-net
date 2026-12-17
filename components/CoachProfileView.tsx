@@ -331,16 +331,19 @@ export default function CoachProfileView({
         ] = await Promise.all([
           supabase
             .from('league_coaches')
-            .select('*')
-            .order('coach_name', { ascending: true }),
+            .select('coach_id, coach_name')
+            .order('coach_name', { ascending: true })
+            .range(0, 999),
           supabase
             .from('league_teams')
             .select('*')
-            .order('league_id', { ascending: false }),
+            .order('league_id', { ascending: false })
+            .range(0, 4999),
           supabase
             .from('leagues')
             .select('league_id, league_name')
-            .order('league_id', { ascending: false }),
+            .order('league_id', { ascending: false })
+            .range(0, 999),
           fetchAllTableRows('league_gamestats', REG_COLS, 6),
           fetchAllTableRows('league_playoff_gamestats', PO_COLS, 3),
           fetchAllTableRows(
@@ -1344,7 +1347,7 @@ export default function CoachProfileView({
       )}
 
       {/* Compact Control Strip: League Filter + Coach Selector + Search */}
-      <div className="bg-[#fdfaf5] border-2 border-black p-2.5 sm:p-3 shadow-[3px_3px_0px_rgba(0,0,0,1)] flex flex-wrap items-center justify-between gap-2 font-sans">
+      <div className="bg-[#fdfaf5] border border-black/20 p-2.5 sm:p-3 shadow-xs flex flex-wrap items-center justify-between gap-2 font-sans">
         <div className="flex flex-wrap items-center gap-2">
           {/* League Type Filter Buttons */}
           <div className="flex items-center gap-1 bg-white border-2 border-black p-0.5">
@@ -1435,7 +1438,7 @@ export default function CoachProfileView({
       {/* SELECTED COACH PROFILE: GROUPED TEAMS CONTROLLED (NO SEASON SPLIT)  */}
       {/* =================================================================== */}
       {activeH2HCoach && (
-        <section className="border-2 border-black bg-[#fdfaf5] shadow-[3px_3px_0px_rgba(0,0,0,1)] p-3 sm:p-4 font-sans">
+        <section className="border border-black/20 bg-[#fdfaf5] shadow-xs p-3 sm:p-4 font-sans">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b-2 border-black pb-3 mb-3">
             <div className="flex items-center gap-3 flex-wrap">
               <div className="bg-black text-amber-400 font-mono text-xs font-black uppercase px-2.5 py-1 border border-black">
@@ -1540,7 +1543,7 @@ export default function CoachProfileView({
       {/* =================================================================== */}
       <section
         ref={h2hSectionRef}
-        className="border-2 border-black bg-[#fdfaf5] shadow-[4px_4px_0px_rgba(0,0,0,1)] overflow-hidden"
+        className="border border-black/20 bg-[#fdfaf5] shadow-xs overflow-hidden"
       >
         {/* Top Banner of Head-to-Head Center */}
         <div className="bg-black text-white px-3 sm:px-5 py-2.5 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 border-b-2 border-black">
@@ -1833,7 +1836,7 @@ export default function CoachProfileView({
                 No head-to-head matchups found for this coach in the selected filter.
               </div>
             ) : (
-              <div className="overflow-x-auto max-h-[520px] overflow-y-auto border-2 border-black bg-white">
+              <div className="overflow-x-auto max-h-[520px] overflow-y-auto border border-black/20 bg-white">
                 <table className="w-full text-left border-collapse font-mono text-xs">
                   <thead className="bg-black text-white sticky top-0 z-10 text-[10px] uppercase">
                     <tr>
@@ -2201,7 +2204,7 @@ function CoachProfileCard({
 
   return (
     <div
-      className={`border-2 border-black p-3.5 bg-[#fdfaf5] shadow-[3px_3px_0px_rgba(0,0,0,1)] flex flex-col justify-between transition-transform duration-100 ${
+      className={`border border-black/20 p-3.5 bg-[#fdfaf5] shadow-xs flex flex-col justify-between transition-transform duration-100 ${
         isSelectedForH2H ? 'ring-2 ring-amber-500 bg-amber-50/30' : ''
       }`}
     >

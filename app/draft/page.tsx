@@ -825,14 +825,14 @@ export default function DraftPage() {
             .select('*, league_player_database (*), league_teams (*)')
             .order('draft_id', { ascending: true })
             .range(2000, 2999),
-          supabase.from('league_teams').select('*'),
-          supabase.from('league_coaches').select('*'),
-          supabase.from('leagues').select('*'),
-          supabase.from('league_seasons').select('*'),
-          supabase.from('league_standings').select('season_id, team_id, pts, w, gd, gf'),
-          supabase.from('league_trades').select('*'),
-          supabase.from('league_gamestats').select('game_id, home_score, away_score, game_meta, league_id, home_team_id, away_team_id, home_stats, away_stats'),
-          supabase.from('league_schedule').select('game_id, home_score, away_score, game_meta, league_id, home_team_id, away_team_id, played')
+          supabase.from('league_teams').select('*').range(0, 4999),
+          supabase.from('league_coaches').select('coach_id, coach_name').range(0, 999),
+          supabase.from('leagues').select('league_id, league_name, rules_json').range(0, 999),
+          supabase.from('league_seasons').select('league_id, season_name').range(0, 999),
+          supabase.from('league_standings').select('season_id, team_id, pts, w, gd, gf').range(0, 4999),
+          supabase.from('league_trades').select('*').range(0, 4999),
+          supabase.from('league_gamestats').select('game_id, home_score, away_score, game_meta, league_id, home_team_id, away_team_id').range(0, 4999),
+          supabase.from('league_schedule').select('game_id, home_score, away_score, game_meta, league_id, home_team_id, away_team_id, played').range(0, 4999)
         ]);
 
         const rawDrafts = [
@@ -6504,7 +6504,7 @@ export default function DraftPage() {
             </div>
 
             {/* SINGLE DRAFT BOARD (STRICTLY 1 DRAFT AT A TIME) */}
-            <div className="bg-[#fdfaf5] border-2 border-black p-4 sm:p-5 shadow-[4px_4px_0px_rgba(0,0,0,1)] space-y-4">
+            <div className="bg-[#fdfaf5] border border-black/20 p-4 sm:p-5 shadow-xs space-y-4">
               
               {/* Single Draft Selector Toolbar */}
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 border-b-2 border-black pb-3">
@@ -6727,7 +6727,7 @@ export default function DraftPage() {
         {/* ========================================================================= */}
         {activeTab === 'prospects' && (
           <div className="space-y-4">
-            <div className="bg-[#fdfaf5] border-2 border-black p-4 sm:p-5 shadow-[4px_4px_0px_rgba(0,0,0,1)] space-y-4">
+            <div className="bg-[#fdfaf5] border border-black/20 p-4 sm:p-5 shadow-xs space-y-4">
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b-2 border-black pb-3">
                 <div>
                   <h2 className="text-base sm:text-lg font-black uppercase tracking-tight flex items-center gap-2">
@@ -7204,7 +7204,7 @@ export default function DraftPage() {
           return (
             <div className="space-y-5">
               {/* Top Control Bar: Select Future Draft & Upload Capital to Database */}
-              <div className="bg-[#fdfaf5] border-2 border-black p-4 sm:p-5 shadow-[4px_4px_0px_rgba(0,0,0,1)] space-y-4">
+              <div className="bg-[#fdfaf5] border border-black/20 p-4 sm:p-5 shadow-xs space-y-4">
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b-2 border-black pb-3">
                   <div>
                     <h2 className="text-base sm:text-lg font-black uppercase tracking-tight flex items-center gap-2">
@@ -7269,7 +7269,7 @@ export default function DraftPage() {
               </div>
 
               {/* Section 1: Active Teams 3-Year Future Draft Capital Portfolio */}
-              <div className="bg-[#fdfaf5] border-2 border-black p-4 sm:p-5 shadow-[4px_4px_0px_rgba(0,0,0,1)] space-y-3">
+              <div className="bg-[#fdfaf5] border border-black/20 p-4 sm:p-5 shadow-xs space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-black/20 pb-2">
                   <h3 className="font-mono text-xs font-black uppercase tracking-wider">
                     Active Franchises Future Pick Portfolio ({isO6Capital ? 'O02 1928 • O03 1929 • O04 1930' : 'W19 2014 • W20 2015 • W21 2016'})
@@ -7384,7 +7384,7 @@ export default function DraftPage() {
               </div>
 
               {/* Section 2: Pick Slot Ownership & Traded Pick Reassignment Table */}
-              <div className="bg-[#fdfaf5] border-2 border-black p-4 sm:p-5 shadow-[4px_4px_0px_rgba(0,0,0,1)]">
+              <div className="bg-[#fdfaf5] border border-black/20 p-4 sm:p-5 shadow-xs">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
                   <div>
                     <h3 className="font-mono text-xs font-black uppercase tracking-wider">
@@ -7495,7 +7495,7 @@ export default function DraftPage() {
               <div className="col-span-12 lg:col-span-8 space-y-4">
                 
                 {/* League & Season Selector Toolbar */}
-                <div className="bg-[#fdfaf5] border-2 border-black p-4 sm:p-5 shadow-[4px_4px_0px_rgba(0,0,0,1)] space-y-4">
+                <div className="bg-[#fdfaf5] border border-black/20 p-4 sm:p-5 shadow-xs space-y-4">
                   <div>
                     <h3 className="text-xs font-mono font-black uppercase tracking-wider text-slate-700 mb-2">
                       1. Select League Tier:
@@ -7625,7 +7625,7 @@ export default function DraftPage() {
             </div>
 
             {/* Past Drafts Table */}
-            <div className="bg-[#fdfaf5] border-2 border-black p-4 sm:p-5 shadow-[4px_4px_0px_rgba(0,0,0,1)]">
+            <div className="bg-[#fdfaf5] border border-black/20 p-4 sm:p-5 shadow-xs">
               <div className="flex justify-between items-center mb-3">
                 <h3 className="font-mono text-xs font-black uppercase tracking-wider">
                   Historical Ledger &bull; {activePastSeasonMeta?.seasonBadge} ({pastDraftsData.length} Picks)
