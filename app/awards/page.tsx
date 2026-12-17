@@ -22,10 +22,11 @@ const W_SEASON_MAP: Record<number, string> = {
   35: 'W15',
   37: 'W16',
   38: 'W17',
-  40: 'W18'
+  40: 'W18',
+  41: 'W19'
 };
 
-const COMPLETED_W_SEASON_IDS = [38, 37, 35, 33, 31, 28, 24, 22, 18, 14, 11, 9, 6, 4, 3, 2, 1];
+const COMPLETED_W_SEASON_IDS = [40, 38, 37, 35, 33, 31, 28, 24, 22, 18, 14, 11, 9, 6, 4, 3, 2, 1];
 
 const AWARD_DEFINITIONS: Record<
   number,
@@ -242,6 +243,7 @@ interface AwardCardData {
 export default function AwardsPage() {
   const [awards, setAwards] = useState<AwardCardData[]>([]);
   const [selectedWinnerIndexByAward, setSelectedWinnerIndexByAward] = useState<Record<number, number>>({});
+  const [selectedSeasonFilter, setSelectedSeasonFilter] = useState<string>('ALL');
   const [loading, setLoading] = useState<boolean>(true);
 
   useEffect(() => {
@@ -781,6 +783,45 @@ export default function AwardsPage() {
         </p>
       </header>
 
+      {/* Visible Season Filter Bar */}
+      <div className="max-w-7xl mx-auto mb-5 bg-white border border-black/20 rounded-sm shadow-xs px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <span className="text-[11px] font-black uppercase tracking-wider text-black">Season:</span>
+          <select
+            value={selectedSeasonFilter}
+            onChange={(e) => {
+              const val = e.target.value;
+              setSelectedSeasonFilter(val);
+              if (val === 'ALL') {
+                setSelectedWinnerIndexByAward({});
+              } else {
+                const nextMap: Record<number, number> = {};
+                awards.forEach((a) => {
+                  const idx = a.winners.findIndex((w) => w.season_badge === val);
+                  if (idx !== -1) nextMap[a.award_id] = idx;
+                });
+                setSelectedWinnerIndexByAward(nextMap);
+              }
+            }}
+            className="bg-[#f4f1ea] border border-black/30 rounded-xs px-2.5 py-1 text-xs font-black uppercase cursor-pointer focus:outline-none"
+          >
+            <option value="ALL">All Seasons (Latest Winners)</option>
+            {Object.entries(W_SEASON_MAP)
+              .sort((a, b) => Number(b[0]) - Number(a[0]))
+              .map(([id, code]) => (
+                <option key={id} value={code}>
+                  {code} (Season {id})
+                </option>
+              ))}
+          </select>
+        </div>
+        <div className="text-[11px] font-mono text-stone-600 font-semibold">
+          {selectedSeasonFilter === 'ALL'
+            ? `Showing latest winners across ${awards.length} awards`
+            : `Viewing ${selectedSeasonFilter} award winners`}
+        </div>
+      </div>
+
       {loading ? (
         <div className="max-w-7xl mx-auto py-16 text-center font-black uppercase tracking-widest text-sm">
           Loading W League Trophy Case &amp; Winner Stat Lines...
@@ -788,14 +829,17 @@ export default function AwardsPage() {
       ) : (
         <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
           {awards.map((award) => {
-            const selectedIdx = selectedWinnerIndexByAward[award.award_id] ?? 0;
+            const seasonIdx = selectedSeasonFilter !== 'ALL'
+              ? award.winners.findIndex((w) => w.season_badge === selectedSeasonFilter)
+              : -1;
+            const selectedIdx = seasonIdx !== -1 ? seasonIdx : (selectedWinnerIndexByAward[award.award_id] ?? 0);
             const activeWinner = award.winners[selectedIdx] || award.winners[0];
             const isLatest = selectedIdx === 0;
 
             return (
               <div
                 key={award.award_id}
-                className="flex flex-col justify-between border-2 border-black bg-[#fdfaf5] shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] overflow-hidden"
+                className="flex flex-col justify-between border border-black/20 rounded-sm bg-[#fdfaf5] shadow-xs overflow-hidden"
               >
                 {/* Top Black Banner */}
                 <div>
