@@ -1564,92 +1564,66 @@ export default function TradesPage() {
 
   return (
     <div className="min-h-screen bg-[#f4f1ea] text-black font-serif overflow-x-hidden pb-12">
-      <div className="max-w-[1400px] mx-auto px-2 sm:px-4 py-3 sm:py-6">
+      <div className="max-w-[1400px] mx-auto px-2 sm:px-4 py-2 sm:py-3">
 
-        {/* 1. OFFICIAL SITE HEADER (STANDINGS / RECORDS STYLE) */}
-        <div className="border-b-4 border-black pt-2 pb-4 text-center relative">
-          <h1 className="text-3xl sm:text-5xl md:text-6xl font-black uppercase tracking-tight">Trade Machine</h1>
-          <p className="text-xs sm:text-sm uppercase tracking-widest mt-1 italic">The Official Record of NHL95 Athletics</p>
-        </div>
-
-        {/* 2. CONTEXT / MODE NAVIGATION BAR */}
-        <div className="border-y border-black p-2 flex flex-col lg:flex-row items-stretch lg:items-center justify-between mt-3 mb-4 gap-3 bg-[#f4f1ea]">
-          {/* Left: Tab Switchers */}
-          <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar max-w-full pb-1">
-            <button
-              onClick={() => setActiveTab('simulator')}
-              className={`px-3 sm:px-4 py-1.5 font-bold uppercase text-xs transition border border-black flex items-center gap-1.5 cursor-pointer shrink-0 ${
-                activeTab === 'simulator'
-                  ? 'bg-black text-white'
-                  : 'bg-white text-black hover:bg-neutral-100'
-              }`}
-            >
-              <ArrowLeftRight className="w-3.5 h-3.5" />
-              <span>Simulator</span>
-            </button>
-
-            <button
-              onClick={() => { setActiveTab('W'); setSelectedSeasonFilter('CURRENT'); setSelectedFranchiseFilter('ALL'); }}
-              className={`px-3.5 py-1.5 font-bold uppercase text-xs transition border border-black cursor-pointer ${
-                activeTab === 'W'
-                  ? 'bg-black text-white'
-                  : 'bg-white text-black hover:bg-neutral-100'
-              }`}
-            >
-              W League
-            </button>
-
-            <button
-              onClick={() => { setActiveTab('O'); setSelectedSeasonFilter('CURRENT'); setSelectedFranchiseFilter('ALL'); }}
-              className={`px-3.5 py-1.5 font-bold uppercase text-xs transition border border-black cursor-pointer ${
-                activeTab === 'O'
-                  ? 'bg-black text-white'
-                  : 'bg-white text-black hover:bg-neutral-100'
-              }`}
-            >
-              Original 6
-            </button>
-
-            <button
-              onClick={() => { setActiveTab('Q'); setSelectedSeasonFilter('CURRENT'); setSelectedFranchiseFilter('ALL'); }}
-              className={`px-3.5 py-1.5 font-bold uppercase text-xs transition border border-black cursor-pointer ${
-                activeTab === 'Q'
-                  ? 'bg-black text-white'
-                  : 'bg-white text-black hover:bg-neutral-100'
-              }`}
-            >
-              The Q
-            </button>
-
-            <button
-              onClick={() => { setActiveTab('V'); setSelectedSeasonFilter('CURRENT'); setSelectedFranchiseFilter('ALL'); }}
-              className={`px-3.5 py-1.5 font-bold uppercase text-xs transition border border-black cursor-pointer ${
-                activeTab === 'V'
-                  ? 'bg-black text-white'
-                  : 'bg-white text-black hover:bg-neutral-100'
-              }`}
-            >
-              Vintage
-            </button>
-
-            <button
-              onClick={() => { setActiveTab('ALL'); setSelectedSeasonFilter('ALL'); setSelectedFranchiseFilter('ALL'); }}
-              className={`px-3.5 py-1.5 font-bold uppercase text-xs transition border border-black cursor-pointer ${
-                activeTab === 'ALL'
-                  ? 'bg-black text-white'
-                  : 'bg-white text-black hover:bg-neutral-100'
-              }`}
-            >
-              All Trades
-            </button>
+        {/* 1. COMPACT HEADER & DROPDOWN CONTROLS BAR */}
+        <div className="border-b-2 border-black pb-2.5 mb-3 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5">
+          <div className="flex items-center gap-3">
+            <h1 className="text-xl sm:text-2xl font-black uppercase tracking-tight leading-none">
+              Trade Machine
+            </h1>
+            <span className="hidden sm:inline-block bg-black text-white px-2 py-0.5 font-mono text-[10px] font-bold uppercase">
+              {activeSimConfig.currentSeasonName} &bull; Draft {activeSimConfig.futureDraftYears.join(', ')}
+            </span>
           </div>
 
-          {/* Right: Quick Scope Indicator */}
-          <div className="flex items-center gap-2 text-xs font-sans font-bold uppercase text-black/70">
-            <span>Active Horizon:</span>
-            <span className="bg-black text-white px-2 py-0.5 font-mono text-[11px]">
-              {activeSimConfig.currentSeasonName} (Draft {activeSimConfig.futureDraftYears.join(', ')})
-            </span>
+          <div className="flex flex-wrap items-center gap-2 font-sans text-xs">
+            {/* Mode / History Dropdown */}
+            <div className="flex items-center gap-1.5">
+              <span className="text-[10px] font-black uppercase text-black/60">View:</span>
+              <select
+                value={activeTab}
+                onChange={(e) => {
+                  const val = e.target.value as any;
+                  setActiveTab(val);
+                  if (val === 'ALL') {
+                    setSelectedSeasonFilter('ALL');
+                    setSelectedFranchiseFilter('ALL');
+                  } else if (val !== 'simulator') {
+                    setSelectedSeasonFilter('CURRENT');
+                    setSelectedFranchiseFilter('ALL');
+                  }
+                }}
+                aria-label="Trade Machine View"
+                className="bg-white border border-black px-2.5 py-1.5 text-xs font-black uppercase outline-none cursor-pointer"
+              >
+                <option value="simulator">⇄ Trade Simulator</option>
+                <option value="W">W League History</option>
+                <option value="O">Original 6 History</option>
+                <option value="Q">The Q History</option>
+                <option value="V">Vintage History</option>
+                <option value="ALL">All Trades Archive</option>
+              </select>
+            </div>
+
+            {/* League Scope Dropdown (in Simulator) */}
+            {activeTab === 'simulator' && (
+              <div className="flex items-center gap-1.5">
+                <span className="text-[10px] font-black uppercase text-black/60">League:</span>
+                <select
+                  value={simLeague}
+                  onChange={(e) => setSimLeague(e.target.value as any)}
+                  aria-label="Select League Scope"
+                  className="bg-black text-amber-400 border border-black px-2.5 py-1.5 text-xs font-black uppercase outline-none cursor-pointer"
+                >
+                  {CURRENT_LEAGUES_CONFIG.map(cfg => (
+                    <option key={cfg.id} value={cfg.id} className="bg-white text-black">
+                      {cfg.name} — {cfg.currentSeasonName}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
           </div>
         </div>
 
@@ -1657,55 +1631,10 @@ export default function TradesPage() {
         {/* TAB 1: INTERACTIVE TRADE SIMULATOR                                        */}
         {/* ========================================================================= */}
         {activeTab === 'simulator' && (
-          <div className="space-y-4">
+          <div className="space-y-3">
 
-            {/* LEAGUE SELECTOR 4 CARDS (STANDINGS STYLE DECK) */}
-            <div className="bg-[#ebd9c0]/40 border border-black/20 rounded-xs p-3 font-sans select-none text-xs">
-              <div className="font-sans font-black text-[10px] tracking-widest text-black/60 uppercase mb-2 flex items-center justify-between">
-                <span>Select League Scope (Blended Ratings: 2012 for W18, 1926 for O01, 1997 for Q19, 1916 for V01)</span>
-                <span className="font-mono text-neutral-600">4 Active Leagues</span>
-              </div>
-
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5">
-                {CURRENT_LEAGUES_CONFIG.map(cfg => {
-                  const isSelected = simLeague === cfg.id;
-                  return (
-                    <button
-                      key={cfg.id}
-                      onClick={() => setSimLeague(cfg.id as any)}
-                      className={`p-2.5 border text-left flex items-center gap-3 transition-all cursor-pointer rounded-xs ${
-                        isSelected
-                          ? 'bg-black text-white border-black shadow-sm'
-                          : 'bg-white/80 text-black border-black/20 hover:border-black hover:bg-white'
-                      }`}
-                    >
-                      <img
-                        src={cfg.logoUrl}
-                        alt={cfg.name}
-                        onError={(e) => {
-                          const target = e.currentTarget;
-                          if (cfg.fallbackLogoUrl && target.src !== cfg.fallbackLogoUrl) {
-                            target.src = cfg.fallbackLogoUrl;
-                          }
-                        }}
-                        className={`w-12 h-12 object-contain p-0.5 border shrink-0 ${
-                          isSelected ? 'bg-white border-white/20' : 'bg-[#f4f1ea] border-black/10'
-                        }`}
-                      />
-                      <div className="min-w-0 flex-1">
-                        <div className="font-black text-xs uppercase truncate leading-tight">{cfg.name}</div>
-                        <div className={`text-[10px] font-mono uppercase mt-0.5 truncate ${isSelected ? 'text-emerald-300' : 'text-neutral-600'}`}>
-                          {cfg.currentSeasonName}
-                        </div>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* DEAL ASSESSMENT VISUALIZER (MATCHING USER MOCKUP EXACTLY) */}
-            <div className="bg-white border border-black p-4 md:p-5 shadow-sm space-y-4">
+            {/* DEAL ASSESSMENT VISUALIZER */}
+            <div className="bg-white border border-black/25 p-3 shadow-xs space-y-3">
               
               {/* Header: Status Verdict & Controls (Clean Gazette Outline Style) */}
               <div className="flex flex-col md:flex-row items-center justify-between gap-3 border-b border-black pb-3">
