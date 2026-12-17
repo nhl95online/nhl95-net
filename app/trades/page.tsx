@@ -1162,6 +1162,24 @@ export default function TradesPage() {
     setTeamBSendingPlayers(prevAPlayers);
     setTeamBSendingPicks(prevAPicks);
   };
+  const handleRandomBlockbuster = () => {
+    if (teamARoster.length === 0 || teamBRoster.length === 0) return;
+    const pickRand = <T,>(arr: T[]): T => arr[Math.floor(Math.random() * arr.length)];
+    const topA = [...teamARoster].sort((a, b) => b.ovr - a.ovr).slice(0, Math.min(6, teamARoster.length));
+    const topB = [...teamBRoster].sort((a, b) => b.ovr - a.ovr).slice(0, Math.min(6, teamBRoster.length));
+    const pA = pickRand(topA);
+    const pB = pickRand(topB);
+    const extraA = teamARoster.length > 2 ? [pickRand(teamARoster.filter(x => x.id !== pA.id))] : [];
+    const extraB = teamBRoster.length > 2 ? [pickRand(teamBRoster.filter(x => x.id !== pB.id))] : [];
+    setTeamASendingPlayers([pA, ...extraA].filter(Boolean));
+    setTeamBSendingPlayers([pB, ...extraB].filter(Boolean));
+    setTeamASendingPicks(teamAPicks.length > 0 ? [teamAPicks[0]] : []);
+    setTeamBSendingPicks(teamBPicks.length > 0 ? [teamBPicks[0]] : []);
+    playTradeSfx('blockbuster');
+    triggerBurst();
+    triggerSidePulse('A');
+    setTimeout(() => triggerSidePulse('B'), 120);
+  };
 
   const posSummary = (players: PlayerAsset[]) => {
     if (players.length === 0) return '0 Players';
@@ -1771,27 +1789,47 @@ export default function TradesPage() {
         {activeTab === 'simulator' && (
           <div className="space-y-3">
 
-            {/* DEAL ASSESSMENT VISUALIZER */}
-            <div className="bg-white border border-black/25 p-3 shadow-xs space-y-3 relative overflow-hidden">
+            {/* DEAL ASSESSMENT VISUALIZER (WAR ROOM) */}
+            <div className={`bg-white p-3 space-y-3 relative overflow-hidden transition-all duration-300 ${
+              isBlockbuster
+                ? 'border-2 border-amber-500 shadow-[0_0_24px_rgba(245,158,11,0.35)]'
+                : 'border border-black/25 shadow-xs'
+            }`}>
               {/* Celebration Confetti Burst Overlay */}
               {tradeBurst && (
-                <div className="pointer-events-none absolute inset-0 z-30 overflow-hidden flex justify-around items-start">
-                  {['🏒', '🚨', '🏆', '💰', '🔥', '⚡', '🎉', '🏒', '🏆', '🚨'].map((emoji, i) => (
-                    <span
-                      key={i}
-                      style={{ animationDelay: `${i * 75}ms` }}
-                      className="text-2xl animate-bounce mt-2 drop-shadow"
-                    >
-                      {emoji}
-                    </span>
-                  ))}
+                <div className="pointer-events-none absolute inset-0 z-30 overflow-hidden">
+                  <div className="flex justify-around items-start">
+                    {['🏒', '🚨', '🏆', '💰', '🔥', '⚡', '🎉', '🏒', '🏆', '🚨'].map((emoji, i) => (
+                      <span
+                        key={`top-${i}`}
+                        style={{ animationDelay: `${i * 55}ms` }}
+                        className="text-2xl animate-bounce mt-2 drop-shadow"
+                      >
+                        {emoji}
+                      </span>
+                    ))}
+                  </div>
+                  <div className="flex justify-around items-center mt-4">
+                    {['✨', '💥', '🥇', '🏒', '💎', '🔥', '🚨', '🎉', '⚡', '🏆'].map((emoji, i) => (
+                      <span
+                        key={`mid-${i}`}
+                        style={{ animationDelay: `${(i + 2) * 65}ms` }}
+                        className="text-xl animate-pulse drop-shadow"
+                      >
+                        {emoji}
+                      </span>
+                    ))}
+                  </div>
                 </div>
               )}
 
-              {/* Header: Status Verdict & Controls */}
-              <div className="flex flex-col md:flex-row items-center justify-between gap-2.5 border-b border-black pb-2.5">
+              {/* Broadcast War Room Header & Controls */}
+              <div className="bg-gradient-to-r from-neutral-950 via-[#121926] to-neutral-950 text-white p-2.5 flex flex-col md:flex-row items-center justify-between gap-2.5 border border-black">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-bold uppercase tracking-wider text-black">STATUS:</span>
+                  <span className="flex items-center gap-1.5 text-[10px] font-mono font-black uppercase tracking-widest text-emerald-400">
+                    <span className="w-2 h-2 rounded-full bg-red-500 animate-ping" />
+                    TRADE CENTRE
+                  </span>
 
                   {/* Verdict Badge */}
                   <div className={`border px-2.5 py-1 text-xs font-black uppercase flex items-center gap-1.5 shadow-2xs transition-all ${verdictBadge.color} ${isBlockbuster ? 'animate-pulse ring-2 ring-amber-400' : ''}`}>
@@ -1800,14 +1838,14 @@ export default function TradesPage() {
                   </div>
 
                   {isBlockbuster && (
-                    <span className="bg-black text-amber-400 border border-amber-400 px-2 py-0.5 text-[10px] font-mono font-black uppercase animate-pulse">
+                    <span className="bg-amber-400 text-black border border-black px-2 py-0.5 text-[10px] font-mono font-black uppercase animate-bounce">
                       🚨 BLOCKBUSTER
                     </span>
                   )}
 
                   {/* Margin Differential Box */}
                   {valDifference > 0 && (teamATotalVal > 0 || teamBTotalVal > 0) && (
-                    <div className="border border-black bg-white px-2 py-1 text-[11px] font-mono font-bold text-black shadow-2xs">
+                    <div className="border border-white/30 bg-white/10 px-2 py-1 text-[11px] font-mono font-bold text-amber-300">
                       ±{valDifference} pts ({marginPercent}%)
                     </div>
                   )}
@@ -1817,9 +1855,17 @@ export default function TradesPage() {
                 <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
+                    onClick={handleRandomBlockbuster}
+                    className="bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-black border border-black text-[11px] font-mono font-black uppercase px-2.5 py-1.5 transition hover:scale-105 active:scale-95 cursor-pointer shadow-xs"
+                    title="Generate a random blockbuster trade between these two clubs!"
+                  >
+                    🎲 Random Deal
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => setSfxEnabled(s => !s)}
-                    className={`border border-black text-[11px] font-mono font-black uppercase px-2.5 py-1.5 transition cursor-pointer ${
-                      sfxEnabled ? 'bg-amber-300 text-black' : 'bg-neutral-100 text-neutral-500'
+                    className={`border border-white/30 text-[11px] font-mono font-black uppercase px-2.5 py-1.5 transition cursor-pointer ${
+                      sfxEnabled ? 'bg-emerald-500 text-black' : 'bg-neutral-800 text-neutral-400'
                     }`}
                     title="Toggle 16-bit retro trade sound effects"
                   >
@@ -1828,7 +1874,7 @@ export default function TradesPage() {
                   <button
                     onClick={handleConfirmTrade}
                     disabled={isConfirmingTrade}
-                    className="flex items-center gap-1.5 bg-emerald-700 text-white border border-black text-xs font-black uppercase px-3 py-1.5 hover:bg-emerald-800 hover:scale-[1.02] active:scale-95 disabled:opacity-50 transition cursor-pointer shadow-2xs"
+                    className="flex items-center gap-1.5 bg-emerald-600 text-white border border-emerald-400 text-xs font-black uppercase px-3 py-1.5 hover:bg-emerald-500 hover:scale-[1.02] active:scale-95 disabled:opacity-50 transition cursor-pointer shadow-2xs"
                     title="Confirm trade and save to league_trades database table"
                   >
                     <CheckCircle2 className="w-3.5 h-3.5" />
@@ -1840,15 +1886,15 @@ export default function TradesPage() {
                       playTradeSfx(isBlockbuster ? 'blockbuster' : 'confirm');
                       triggerBurst();
                     }}
-                    className="flex items-center gap-1.5 bg-black text-white border border-black text-xs font-bold uppercase px-3 py-1.5 hover:bg-neutral-800 hover:scale-[1.02] active:scale-95 transition cursor-pointer"
+                    className="flex items-center gap-1.5 bg-[#5865F2] text-white border border-indigo-300 text-xs font-bold uppercase px-3 py-1.5 hover:bg-[#4752C4] hover:scale-[1.02] active:scale-95 transition cursor-pointer"
                     title="Copy formatted proposal for Discord"
                   >
-                    {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                    {copied ? <Check className="w-3.5 h-3.5 text-emerald-300" /> : <Copy className="w-3.5 h-3.5" />}
                     <span>{copied ? "COPIED!" : "DISCORD"}</span>
                   </button>
                   <button
                     onClick={handleResetTrade}
-                    className="flex items-center gap-1 bg-white text-black border border-black text-xs font-bold uppercase px-2.5 py-1.5 hover:bg-black hover:text-white transition cursor-pointer"
+                    className="flex items-center gap-1 bg-white/10 text-white border border-white/30 text-xs font-bold uppercase px-2.5 py-1.5 hover:bg-white hover:text-black transition cursor-pointer"
                     title="Clear all selected assets"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
