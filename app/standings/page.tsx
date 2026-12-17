@@ -288,7 +288,7 @@ export default function StandingsPage() {
       const loadedSeasonIds = new Set<string>();
       try {
         const [standingsSeasonsRes, schedFutureRes, statsFutureRes] = await Promise.all([
-          supabase.from('league_standings').select('season_id'),
+          supabase.from('league_standings').select('season_id').gt('season_id', 40),
           supabase.from('league_schedule').select('league_id').gt('league_id', 40),
           supabase.from('league_gamestats').select('league_id').gt('league_id', 40)
         ]);
@@ -491,29 +491,25 @@ export default function StandingsPage() {
     let playoffCutoff = matchedSeason?.playoff_teams ? Number(matchedSeason.playoff_teams) : 0;
     let customGamesLimit = matchedSeason?.games_per_team ? Number(matchedSeason.games_per_team) : 0;
 
-    // 2. Query leagues / Leagues table with select('*') to safely extract playoff_teams and rules_json game_per_team
-    try {
-      let leaguesData = (await supabase.from('leagues').select('*')).data;
-      if (!leaguesData || leaguesData.length === 0) {
-        leaguesData = (await supabase.from('Leagues').select('*')).data;
-      }
+    // 2. Only query leagues for this specific league_id if not already cached in matchedSeason
+    if (!playoffCutoff || !customGamesLimit) {
+      try {
+        const { data: lRows } = await supabase
+          .from('leagues')
+          .select('league_id, league_name, playoff_teams, rules_json')
+          .eq('league_id', numericLeagueId)
+          .limit(1);
 
-      if (leaguesData && leaguesData.length > 0) {
-        const lRow = leaguesData.find((r: any) => 
-          Number(r.league_id) === numericLeagueId || 
-          Number(r.id) === numericLeagueId || 
-          Number(r.season_id) === numericLeagueId ||
-          String(r.league_name || '').includes(String(numericLeagueId))
-        );
+        const lRow = lRows?.[0];
         if (lRow) {
           const p = extractPlayoffTeams(lRow);
           if (p > 0) playoffCutoff = p;
           const g = extractGamesPerTeam(lRow);
           if (g > 0) customGamesLimit = g;
         }
+      } catch (e) {
+        console.error("Error querying leagues table:", e);
       }
-    } catch (e) {
-      console.error("Error querying leagues table:", e);
     }
 
     // 3. Fallback check against league_seasons table
@@ -575,7 +571,8 @@ export default function StandingsPage() {
         .eq('league_id', numericLeagueId),
       supabase
         .from('league_teams')
-        .select('team_id, team_name, abbreviation, conference, division, league_id, banner_filename'),
+        .select('team_id, team_name, abbreviation, conference, division, league_id, banner_filename')
+        .eq('league_id', numericLeagueId),
       supabase
         .from('league_standings')
         .select('*')
@@ -1686,7 +1683,7 @@ export default function StandingsPage() {
       <div className={isFullScreen ? 'fixed inset-0 bg-[#f4f1ea] z-50 overflow-y-auto p-4 md:p-6' : 'max-w-[1400px] mx-auto px-2 sm:px-4 py-2 sm:py-3'}>
 
         {/* Clean Top Standings Control Bar */}
-        <div className="border-2 border-black bg-white/95 shadow-[3px_3px_0px_#000] px-3 py-2 flex flex-col lg:flex-row items-center justify-between mb-3 gap-3">
+        <div className="border border-black/15 rounded-sm bg-white/95 shadow-xs px-3 py-2 flex flex-col lg:flex-row items-center justify-between mb-3 gap-2.5">
           <div className="flex flex-wrap items-center gap-2.5 sm:gap-3.5 w-full lg:w-auto">
             {/* League Type Buttons */}
             <div className="flex items-center gap-1 bg-[#f4f1ea] border border-black p-1 overflow-x-auto max-w-full no-scrollbar">
