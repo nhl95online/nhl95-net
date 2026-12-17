@@ -827,7 +827,7 @@ export default function AwardsPage() {
           Loading W League Trophy Case &amp; Winner Stat Lines...
         </div>
       ) : (
-        <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
+        <div className="max-w-7xl mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
           {awards.map((award) => {
             const seasonIdx = selectedSeasonFilter !== 'ALL'
               ? award.winners.findIndex((w) => w.season_badge === selectedSeasonFilter)
@@ -843,23 +843,23 @@ export default function AwardsPage() {
               >
                 {/* Top Black Banner */}
                 <div>
-                  <div className="bg-black text-white px-3 py-2 flex items-center justify-between gap-2 border-b-2 border-black">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <Award className="w-4 h-4 text-yellow-400 shrink-0" />
-                      <h3 className="text-xs sm:text-sm font-black uppercase tracking-wider text-white truncate">
+                  <div className="bg-black text-white px-2.5 py-1.5 flex items-center justify-between gap-2 border-b border-black">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <Award className="w-3.5 h-3.5 text-yellow-400 shrink-0" />
+                      <h3 className="text-xs font-black uppercase tracking-wider text-white truncate">
                         {award.award_name}
                       </h3>
                     </div>
-                    <span className="bg-yellow-400 text-black font-black text-[10px] uppercase px-2 py-0.5 shrink-0">
+                    <span className="bg-yellow-400 text-black font-black text-[10px] uppercase px-1.5 py-0.5 shrink-0">
                       {activeWinner ? activeWinner.season_badge : 'W'}
                     </span>
                   </div>
 
                   {/* Main Winner Showcase */}
-                  <div className="p-4">
-                    <div className="flex gap-4 items-center mb-3">
+                  <div className="p-2.5 sm:p-3">
+                    <div className="flex gap-2.5 items-center mb-2">
                       {award.trophy_image_url ? (
-                        <div className="w-20 h-20 sm:w-24 sm:h-24 bg-white border border-black/20 p-1.5 flex items-center justify-center shrink-0 shadow-xs">
+                        <div className="w-14 h-14 bg-white border border-black/20 p-1 flex items-center justify-center shrink-0">
                           <img
                             src={award.trophy_image_url}
                             alt={award.award_name}
@@ -867,32 +867,32 @@ export default function AwardsPage() {
                           />
                         </div>
                       ) : (
-                        <div className="w-20 h-20 sm:w-24 sm:h-24 bg-neutral-100 border border-black/20 flex items-center justify-center shrink-0">
-                          <Trophy className="w-10 h-10 text-yellow-600" />
+                        <div className="w-14 h-14 bg-neutral-100 border border-black/20 flex items-center justify-center shrink-0">
+                          <Trophy className="w-7 h-7 text-yellow-600" />
                         </div>
                       )}
 
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5 mb-0.5">
-                          <span className="text-[9px] font-black uppercase tracking-widest px-1.5 py-0.5 bg-black text-white">
-                            {isLatest ? `LATEST WINNER (${activeWinner?.season_badge})` : `${activeWinner?.season_badge} WINNER`}
+                        <div className="flex items-center gap-1 mb-0.5">
+                          <span className="text-[8px] font-black uppercase tracking-widest px-1 py-0.2 bg-black text-white">
+                            {isLatest ? `LATEST (${activeWinner?.season_badge})` : `${activeWinner?.season_badge} WINNER`}
                           </span>
                         </div>
-                        <p className="text-lg sm:text-xl font-black italic leading-tight text-black truncate" title={activeWinner?.winner_name}>
+                        <p className="text-sm sm:text-base font-black italic leading-tight text-black truncate" title={activeWinner?.winner_name}>
                           {activeWinner?.winner_name || 'N/A'}
                         </p>
 
-                        <div className="flex items-center gap-2 mt-1.5">
+                        <div className="flex items-center gap-1.5 mt-1">
                           {activeWinner?.team_logo ? (
                             <img
                               src={activeWinner.team_logo}
                               alt={activeWinner.team_name}
-                              className="w-5 h-5 object-contain shrink-0"
+                              className="w-4 h-4 object-contain shrink-0"
                             />
                           ) : (
-                            <Shield className="w-4 h-4 text-stone-500 shrink-0" />
+                            <Shield className="w-3.5 h-3.5 text-stone-500 shrink-0" />
                           )}
-                          <p className="font-bold text-xs uppercase tracking-tight text-stone-800 truncate">
+                          <p className="font-bold text-[10px] uppercase tracking-tight text-stone-800 truncate">
                             {activeWinner?.subtitle_name || activeWinner?.team_name}
                           </p>
                         </div>
@@ -901,33 +901,30 @@ export default function AwardsPage() {
 
                     {/* Active Winner Stat Line Badges */}
                     {activeWinner && (
-                      <div className="bg-black text-white p-2.5 border border-black mb-3">
-                        <div className="text-[9px] font-black uppercase tracking-widest text-yellow-400 mb-1 flex items-center justify-between">
-                          <span>{activeWinner.season_badge} WINNING STAT LINE</span>
+                      <div className="bg-black text-white p-2 border border-black mb-2">
+                        <div className="text-[8px] font-black uppercase tracking-widest text-yellow-400 mb-1 flex items-center justify-between">
+                          <span>{activeWinner.season_badge} STAT LINE</span>
                           <span className="text-white">{activeWinner.team_abbr}</span>
                         </div>
                         {activeWinner.stat_badges.length > 1 ? (
                           <div className="grid grid-cols-5 gap-1 text-center">
                             {activeWinner.stat_badges.slice(0, 5).map((b, i) => (
-                              <div key={i} className="bg-neutral-900 text-white px-1 py-1 border border-neutral-700">
-                                <div className="text-[8px] font-bold text-neutral-300 uppercase">{b.label}</div>
-                                <div className="text-xs font-black text-white">{b.value}</div>
+                              <div key={i} className="bg-neutral-900 text-white px-0.5 py-0.5 border border-neutral-700">
+                                <div className="text-[7px] font-bold text-neutral-300 uppercase">{b.label}</div>
+                                <div className="text-[11px] font-black text-white">{b.value}</div>
                               </div>
                             ))}
                           </div>
                         ) : (
-                          <p className="text-xs font-mono font-bold text-white">{activeWinner.stat_line}</p>
+                          <p className="text-[11px] font-mono font-bold text-white truncate">{activeWinner.stat_line}</p>
                         )}
-                        <p className="text-[10px] font-mono text-neutral-200 mt-1.5 truncate">
-                          {activeWinner.stat_line}
-                        </p>
                       </div>
                     )}
 
                     {/* Previous Winners Dropdown with Stat Lines */}
-                    <div className="mt-2">
-                      <label className="block text-[10px] font-black uppercase tracking-wider text-black mb-1">
-                        Previous W League Winners &amp; Stat Lines ({award.winners.length}):
+                    <div>
+                      <label className="block text-[9px] font-black uppercase tracking-wider text-black mb-0.5">
+                        Previous Winners ({award.winners.length}):
                       </label>
                       <div className="relative">
                         <select
@@ -938,7 +935,7 @@ export default function AwardsPage() {
                               [award.award_id]: Number(e.target.value)
                             }))
                           }
-                          className="w-full bg-white border-2 border-black px-2.5 py-1.5 pr-7 text-xs font-bold text-black cursor-pointer appearance-none focus:outline-none focus:ring-2 focus:ring-black"
+                          className="w-full bg-white border border-black/30 rounded-xs px-2 py-1 pr-6 text-[11px] font-bold text-black cursor-pointer appearance-none focus:outline-none"
                         >
                           {award.winners.map((w, idx) => (
                             <option key={`${w.league_id}-${idx}`} value={idx}>
@@ -946,18 +943,18 @@ export default function AwardsPage() {
                             </option>
                           ))}
                         </select>
-                        <ChevronDown className="w-4 h-4 text-black absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <ChevronDown className="w-3.5 h-3.5 text-black absolute right-1.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                       </div>
                     </div>
                   </div>
                 </div>
 
                 {/* Footer Description & NHL Comparable */}
-                <div className="px-4 py-2.5 bg-stone-100 border-t-2 border-black flex items-center justify-between gap-2">
-                  <p className="text-[11px] italic text-stone-800 truncate">{award.description}</p>
+                <div className="px-2.5 py-1.5 bg-stone-100 border-t border-black/15 flex items-center justify-between gap-2">
+                  <p className="text-[10px] italic text-stone-700 truncate">{award.description}</p>
                   {award.nhl_comparable && award.nhl_comparable !== '--' && (
-                    <span className="text-[9px] font-black uppercase bg-black text-white px-2 py-0.5 shrink-0">
-                      NHL: {award.nhl_comparable}
+                    <span className="text-[8px] font-black uppercase bg-black text-white px-1.5 py-0.5 shrink-0">
+                      {award.nhl_comparable}
                     </span>
                   )}
                 </div>
