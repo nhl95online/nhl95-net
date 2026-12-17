@@ -1154,33 +1154,28 @@ function TeamPageContent({ teamId }: { teamId: string }) {
               <span className="text-[10px] font-mono font-black uppercase text-neutral-600 shrink-0">
                 Teams Controlled by {coachName} ({groupedCoachFranchises.length}):
               </span>
-              {groupedCoachFranchises.map(fran => {
-                const isActiveTeam = fran.team_name.toLowerCase() === String(team.team_name || '').toLowerCase();
-                return (
-                  <button
-                    key={fran.key}
-                    type="button"
-                    onClick={() => handleSeasonChange(fran.latest_season_id, fran.team_id)}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 border text-xs font-mono transition cursor-pointer ${
-                      isActiveTeam
-                        ? 'bg-black text-white border-black font-black shadow-[2px_2px_0px_rgba(0,0,0,0.4)]'
-                        : 'bg-white text-black border-black hover:bg-amber-50 font-bold'
-                    }`}
-                    title={`Switch to ${fran.team_name} (${fran.seasons_count} Seasons Combined)`}
-                  >
-                    {fran.logo_url && (
-                      <img src={fran.logo_url} alt={fran.team_name} className="w-4 h-4 object-contain shrink-0" />
-                    )}
-                    <span className="uppercase">{fran.team_name}</span>
-                    <span className="text-[9px] px-1 bg-amber-400 text-black font-black">
-                      {LEAGUE_LOGOS[fran.league_type]?.name || fran.league_type}
-                    </span>
-                    <span className={isActiveTeam ? 'text-amber-300' : 'text-emerald-800'}>
-                      {fran.w}-{fran.l}-{fran.t}{fran.otl > 0 ? `-${fran.otl}` : ''} ({fran.pts}p • {fran.seasons_count}yr)
-                    </span>
-                  </button>
-                );
-              })}
+              <select
+                value={
+                  groupedCoachFranchises.find(
+                    f => f.team_name.toLowerCase() === String(team.team_name || '').toLowerCase()
+                  )?.key || groupedCoachFranchises[0]?.key || ''
+                }
+                onChange={(e) => {
+                  const chosen = groupedCoachFranchises.find(f => f.key === e.target.value);
+                  if (chosen) handleSeasonChange(chosen.latest_season_id, chosen.team_id);
+                }}
+                className="bg-white border border-black/30 px-2.5 py-1 text-xs font-mono font-bold uppercase cursor-pointer outline-none max-w-full"
+              >
+                {groupedCoachFranchises.map(fran => {
+                  const leagueLabel = LEAGUE_LOGOS[fran.league_type]?.name || fran.league_type;
+                  const recStr = `${fran.w}-${fran.l}-${fran.t}${fran.otl > 0 ? `-${fran.otl}` : ''} (${fran.pts}p • ${fran.seasons_count}yr)`;
+                  return (
+                    <option key={fran.key} value={fran.key}>
+                      {fran.team_name} [{leagueLabel}] — {recStr}
+                    </option>
+                  );
+                })}
+              </select>
             </div>
           )}
         </div>
