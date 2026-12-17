@@ -356,7 +356,8 @@ export default function HomePage() {
             .order('game_id', { ascending: false }),
           supabase
             .from('league_teams')
-            .select('team_id, team_name, abbreviation, logo_url, coach_id, league_id'),
+            .select('team_id, team_name, abbreviation, logo_url, coach_id, league_id')
+            .in('league_id', [numericLeagueId, prevLeagueId]),
           supabase
             .from('league_standings')
             .select(`
@@ -2351,7 +2352,7 @@ export default function HomePage() {
   return (
     <div className="w-full min-h-screen bg-[#f4f1ea] text-black font-serif p-1 sm:p-3 md:p-4">
       {/* TOP SCORE TICKER (REPLACING NHL95 GAZETTE MASTHEAD — LAST 20 GAMES) */}
-      <section className="border-2 border-black bg-white/95 shadow-[3px_3px_0px_#000] mb-4">
+      <section className="border border-black/20 rounded-sm bg-white/95 shadow-xs mb-4">
         <div className="flex flex-wrap items-center justify-between gap-2 bg-black text-white px-3 py-1.5 border-b-2 border-black">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="bg-amber-400 text-black font-mono text-[10px] font-black px-1.5 py-0.5 uppercase tracking-wider">
@@ -2805,7 +2806,7 @@ export default function HomePage() {
         {/* CENTER COLUMN: FULL LEAGUE HUB */}
         <main className="col-span-12 md:col-span-12 lg:col-span-6 xl:col-span-7 order-1 md:order-1 lg:order-2 space-y-5 sm:space-y-6 min-w-0">
           {/* SECTION 3: LEAGUE STATISTICAL LEADERS SPOTLIGHT */}
-          <section className="border-2 border-black bg-white/80 p-3.5 shadow-[3px_3px_0px_#000]">
+          <section className="border border-black/20 rounded-sm bg-white/90 p-3.5 shadow-xs">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-black pb-2 mb-3">
               <div className="flex items-center gap-2">
                 <span className="bg-black text-white font-mono text-[10px] font-black px-1.5 py-0.5 uppercase tracking-wider">
@@ -2975,7 +2976,7 @@ export default function HomePage() {
           </section>
 
           {/* SECTION 2: TRENDS OF THE WEEK & RECORD BOOK WATCH (CENTER, WIDE GRID) */}
-          <section className="bg-black text-white border-2 border-black p-3.5 sm:p-4 shadow-[3px_3px_0px_#000] space-y-5">
+          <section className="bg-black text-white border border-black/30 rounded-sm p-3.5 sm:p-4 shadow-xs space-y-5">
             {/* 4. Weekly League Trends & Historic Record Watch */}
             <div>
               <div className="flex items-center justify-between border-b border-neutral-800 pb-1.5 mb-2.5">
