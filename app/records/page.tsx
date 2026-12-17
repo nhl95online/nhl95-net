@@ -765,6 +765,54 @@ export default function RecordsPage() {
           }
         });
 
+        // Build per-(season, team) GP map from standings to exclude teams that didn't play games
+        const seasonsWithStandings = new Set<number>();
+        const standingsGpBySeasonTeam = new Map<string, number>();
+        (archive.standingsData || []).forEach((r: any) => {
+          const sid = Number(r.season_id || 0);
+          const tid = Number(r.team_id || 0);
+          if (sid > 0 && tid > 0) {
+            seasonsWithStandings.add(sid);
+            standingsGpBySeasonTeam.set(`${sid}_${tid}`, Number(r.gp || 0));
+          }
+        });
+
+        const isExcludedTeamSeason = (
+          sid: number,
+          tid: number,
+          rawName?: string,
+          rawAbbr?: string
+        ): boolean => {
+          if (!sid) return false;
+          const sBadge = getSeasonBadgeLocal(sid);
+          const tm = tid > 0 ? teamById.get(tid) : undefined;
+          const name = String(rawName || tm?.name || '').trim().toLowerCase();
+          const abbr = String(rawAbbr || tm?.abbr || '').trim().toUpperCase();
+
+          if (sBadge === 'W01' || sid === 1) {
+            if (
+              tid === 20 ||
+              tid === 3 ||
+              name.includes('sugar valley') ||
+              name.includes('binghamton') ||
+              name.includes('binghampton') ||
+              abbr === 'SVF' ||
+              abbr === 'BGM'
+            ) {
+              return true;
+            }
+          }
+
+          if (tid > 0 && seasonsWithStandings.has(sid)) {
+            const gp = standingsGpBySeasonTeam.get(`${sid}_${tid}`);
+            if (gp === undefined || gp <= 0) {
+              return true;
+            }
+          }
+
+          return false;
+        };
+
         // Canonical display name per normalized player key (prefer clean full names)
         const canonicalNameByKey = new Map<string, string>();
         const registerDisplayName = (rawName: string) => {
@@ -800,6 +848,8 @@ export default function RecordsPage() {
         archive.apiRows.forEach((row: any) => {
           const sid = Number(row.league_id ?? row.season_id ?? 0);
           if (!sid || !matchesSelectedLeague(sid)) return;
+          const rowTid = Number(row.team_id || 0);
+          if (isExcludedTeamSeason(sid, rowTid, row.team_name)) return;
 
           const pos = String(row.pos ?? row.position ?? row.pos_played ?? '').trim().toUpperCase();
           if (pos === 'G') return;
@@ -982,6 +1032,8 @@ export default function RecordsPage() {
           if (pos === 'G') return;
 
           const pid = Number(row.player_id || 0);
+          const rowTid = Number(row.team_id || archive.seasonPidToMeta.get(`${sid}_${pid}`)?.teamId || 0);
+          if (isExcludedTeamSeason(sid, rowTid, row.team_name)) return;
           let rawName = String(row.player_name || '').trim();
           if ((!rawName || isInvalidPlayerName(rawName)) && pid > 1) {
             rawName =
@@ -1277,15 +1329,25 @@ export default function RecordsPage() {
             return { tid, name, abbr, logo, coach };
           };
 
-          const curRows = allStandings.filter(
-            (r: any) => Number(r.season_id) === activeSeasonId && Number(r.gp || 0) >= 5
-          );
-          const histRows = allStandings.filter(
-            (r: any) =>
-              Number(r.season_id) !== activeSeasonId &&
+          const curRows = allStandings.filter((r: any) => {
+            const sid = Number(r.season_id || 0);
+            const lt = Array.isArray(r?.league_teams) ? r.league_teams[0] : r?.league_teams;
+            return (
+              sid === activeSeasonId &&
+              Number(r.gp || 0) >= 5 &&
+              !isExcludedTeamSeason(sid, Number(r.team_id || 0), lt?.team_name, lt?.abbreviation)
+            );
+          });
+          const histRows = allStandings.filter((r: any) => {
+            const sid = Number(r.season_id || 0);
+            const lt = Array.isArray(r?.league_teams) ? r.league_teams[0] : r?.league_teams;
+            return (
+              sid !== activeSeasonId &&
               Number(r.gp || 0) >= 20 &&
-              matchesSelectedLeague(Number(r.season_id))
-          );
+              matchesSelectedLeague(sid) &&
+              !isExcludedTeamSeason(sid, Number(r.team_id || 0), lt?.team_name, lt?.abbreviation)
+            );
+          });
 
           const maxGpCur = curRows.reduce((m: number, r: any) => Math.max(m, Number(r.gp || 0)), 0);
           const targetGp = Math.max(maxGpCur, 56);
@@ -1524,6 +1586,7 @@ export default function RecordsPage() {
               { tid: num(g.away_team_id), oid: num(g.home_team_id), isHome: false, gf: num(g.away_score), ga: num(g.home_score), sf: num(g.as), sa: num(g.hs), ppG: num(g.apg), ppOpp: num(g.apo), oppPpG: num(g.hpg), oppPpOpp: num(g.hpo), shG: num(g.ash), chk: num(g.ack), fow: num(g.afo), ofow: num(g.hfo), brkG: num(g.abg), oneG: num(g.aog), passA: num(g.apa), passC: num(g.apc) }
             ];
             for (const s of sides) {
+              if (isExcludedTeamSeason(sid, s.tid)) continue;
               const key = `${sid}_${s.tid}`;
               const ag = gameAgg.get(key) || newAgg();
               const won = s.gf > s.ga;
@@ -1577,7 +1640,14 @@ export default function RecordsPage() {
           // --- 2. Single-season rows (standings base + game aggregates) ---
           const scopedRows = (archive.standingsData || []).filter((r: any) => {
             const sid = Number(r.season_id || 0);
-            return sid > 0 && Number(r.gp || 0) > 0 && matchesSelectedLeague(sid);
+            const tid = Number(r.team_id || 0);
+            const lt = Array.isArray(r.league_teams) ? r.league_teams[0] : r.league_teams;
+            return (
+              sid > 0 &&
+              Number(r.gp || 0) > 0 &&
+              matchesSelectedLeague(sid) &&
+              !isExcludedTeamSeason(sid, tid, lt?.team_name, lt?.abbreviation)
+            );
           });
           const seasonMaxGp = new Map<number, number>();
           scopedRows.forEach((r: any) => {
