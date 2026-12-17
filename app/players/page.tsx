@@ -1499,7 +1499,7 @@ const HockeyCardSpotlight = ({
   }).filter((c) => c.year > 0 && c.ovr > 0);
 
   return (
-    <div className="relative w-full bg-[#F5F2E6] text-black p-3 sm:p-4 border-[3px] border-black shadow-[6px_6px_0px_rgba(0,0,0,1)] rounded-xl lg:sticky lg:top-4 font-mono">
+    <div className="relative w-full bg-[#F5F2E6] text-black p-3 sm:p-4 border border-black/20 shadow-sm rounded-xl lg:sticky lg:top-4 font-mono">
       
       {/* 1. Header Banner */}
       <div className="flex items-center justify-between bg-black text-white px-2.5 py-1.5 rounded-t-md mb-2.5 border border-black">
@@ -1908,7 +1908,7 @@ const CompareView = ({
     <div className="space-y-6 font-mono text-[10px]">
       
       {/* 1. Compare Controls / Searchable Slots Bar */}
-      <div className="bg-[#F5F2E6] border-[3px] border-black p-3 sm:p-4 rounded-xl shadow-[5px_5px_0px_rgba(0,0,0,1)]">
+      <div className="bg-[#F5F2E6] border border-black/20 p-3 sm:p-4 rounded-xl shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-3 border-b-2 border-black pb-2">
           <div>
             <h2 className="text-base sm:text-lg font-black uppercase tracking-tight flex items-center gap-2">
@@ -2239,7 +2239,7 @@ export default function PlayersPage() {
           for (let attempt = 0; attempt < retries; attempt++) {
             const { data, error } = await supabase
               .from('league_player_database')
-              .select('*')
+              .select('player_id, player_name, pos, team_default, rookie, player_info, ratings')
               .order('player_id', { ascending: true })
               .range(from, to);
             if (!error && data) {
@@ -2285,6 +2285,8 @@ export default function PlayersPage() {
           if (p.team_default) tSet.add(p.team_default);
           const info = parseJson(p.player_info);
           const r = parseJson(p.ratings);
+          p.player_info = info;
+          p.ratings = r;
           const yr = info?.source_year || (p as any).year;
           const ovr = Number(r?.Ovr || r?.OVERALL || r?.overall || 0);
 
@@ -2572,7 +2574,7 @@ export default function PlayersPage() {
     <div className="p-2 sm:p-4 max-w-7xl mx-auto space-y-4 font-mono bg-[#E5E0D5] min-h-screen text-[10px]">
       
       {/* Top Header Banner with Official NHL95 Logo & Navigation Tabs */}
-      <div className="bg-[#F5F2E6] border-[3px] border-black p-3 sm:p-4 rounded-xl shadow-[5px_5px_0px_rgba(0,0,0,1)] flex flex-col md:flex-row items-center justify-between gap-4">
+      <div className="bg-[#F5F2E6] border border-black/20 p-3 sm:p-4 rounded-xl shadow-sm flex flex-col md:flex-row items-center justify-between gap-4">
         
         {/* Left: NHL95 Official Logo + Title */}
         <div className="flex items-center gap-3.5 w-full md:w-auto">
