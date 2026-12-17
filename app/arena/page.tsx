@@ -1481,6 +1481,8 @@ function ArenaContent() {
   const [chatMessages, setChatMessages] = useState<LobbyChatMessage[]>([]);
   const [chatInput, setChatInput] = useState<string>('');
   const [isChatOpen, setIsChatOpen] = useState<boolean>(false);
+  const [isHighScoresOpen, setIsHighScoresOpen] = useState<boolean>(false);
+  const [isSaveLogOpen, setIsSaveLogOpen] = useState<boolean>(false);
 
   const lobbyChannelRef = useRef<any>(null);
   const roomChannelRef = useRef<any>(null);
@@ -3252,37 +3254,26 @@ function ArenaContent() {
       {/* ===================================================================== */}
       {/* 1. KING OF 94 STYLE ARENA HEADER BANNER                               */}
       {/* ===================================================================== */}
-      <div className="bg-[#0d1b2a] border-2 border-black text-white shadow-[4px_4px_0px_rgba(0,0,0,1)] mb-5 overflow-hidden">
-        <div className="px-4 sm:px-6 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-800 bg-gradient-to-r from-[#09131f] via-[#112236] to-[#09131f]">
-          <div className="flex items-center gap-4 flex-wrap">
-            <div className="bg-black text-white border-2 border-cyan-400 px-3.5 py-2 rounded-xs shadow-[0_0_15px_rgba(34,211,238,0.25)] flex items-center gap-2.5">
-              <Tv className="w-6 h-6 text-cyan-400" />
+      <div className="bg-[#0d1b2a] border border-black/40 text-white shadow-xs mb-3 overflow-hidden">
+        <div className="px-4 py-2.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-slate-800 bg-gradient-to-r from-[#09131f] via-[#112236] to-[#09131f]">
+          <div className="flex items-center gap-3 flex-wrap">
+            <div className="bg-black text-white border border-cyan-400/70 px-3 py-1.5 rounded-xs flex items-center gap-2">
+              <Tv className="w-5 h-5 text-cyan-400" />
               <div>
-                <div className="text-[10px] font-mono uppercase tracking-widest text-cyan-300 font-black leading-none">
+                <div className="text-[9px] font-mono uppercase tracking-widest text-cyan-300 font-black leading-none">
                   DARKSIDE OF 95
                 </div>
-                <div className="text-xl sm:text-2xl font-black tracking-tighter uppercase font-serif text-white leading-none mt-0.5">
+                <div className="text-lg sm:text-xl font-black tracking-tighter uppercase font-serif text-white leading-none mt-0.5">
                   ARENA
                 </div>
               </div>
             </div>
 
-            <div className="hidden sm:block h-10 w-[2px] bg-slate-700" />
+            <div className="hidden sm:block h-8 w-[1px] bg-slate-700" />
 
-            <div>
-              <div className="text-base sm:text-xl font-black uppercase tracking-tight text-white font-serif">
-                A Place to Drop the Puck{' '}
-                <span className="text-amber-400">&amp; Hang Out With Buds</span>
-              </div>
-              <div className="text-xs text-slate-300 font-mono flex items-center gap-2 flex-wrap mt-0.5">
-                <span className="bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-1.5 py-0.5 rounded text-[10px] font-bold">
-                  🟢 {onlinePlayers.length || 1} ONLINE IN LOCKER ROOM
-                </span>
-                <span>•</span>
-                <span>{bucketFiles.length} Cloud ROMs Ready in &ldquo;roms&rdquo; Bucket</span>
-                <span>•</span>
-                <span>P2P Online Multiplayer</span>
-              </div>
+            <div className="text-sm sm:text-lg font-black uppercase tracking-tight text-white font-serif">
+              A Place to Drop the Puck{' '}
+              <span className="text-amber-400">&amp; Hang Out With Buds</span>
             </div>
           </div>
 
@@ -3666,14 +3657,18 @@ function ArenaContent() {
               ) : (
                 pickerItems.map(item => {
                   const isSelected = !localRomObjectUrl && item.romId === selectedRom.id;
+                  const shortCode = item.base.split('/').pop()?.toUpperCase() || item.base;
+                  const cleanSubtitle = item.title.replace(/^\S+\s+—\s+/, '');
                   const displayTitle =
                     item.genre === 'League'
-                      ? `${item.base.split('/').pop()?.toUpperCase()} — ${item.title.replace(/^\S+\s+—\s+/, '')}`
+                      ? cleanSubtitle && cleanSubtitle.toUpperCase() !== shortCode && !cleanSubtitle.toLowerCase().startsWith('league/')
+                        ? `${shortCode} — ${cleanSubtitle}`
+                        : shortCode
                       : item.title;
                   return (
                     <div
                       key={item.fileName}
-                      className={`w-full flex items-center gap-2 p-2 transition ${
+                      className={`w-full flex items-center gap-2 px-2 py-1.5 transition ${
                         isSelected
                           ? 'bg-amber-100 border-l-4 border-l-amber-500'
                           : 'hover:bg-slate-50'
@@ -3691,15 +3686,17 @@ function ArenaContent() {
                           setEmulatorRunning(false);
                           setActiveArenaTab('ice');
                         }}
-                        className="flex items-center gap-2.5 flex-1 min-w-0 text-left cursor-pointer"
+                        className="flex items-center gap-2 flex-1 min-w-0 text-left cursor-pointer"
                       >
-                        <div className="w-14 h-10 bg-neutral-900 border border-black/30 shrink-0 overflow-hidden flex items-center justify-center">
-                          <RomCoverImage
-                            base={item.fileName}
-                            alt={displayTitle}
-                            className="w-full h-full object-cover"
-                          />
-                        </div>
+                        {item.genre !== 'League' && (
+                          <div className="w-11 h-8 bg-neutral-900 border border-black/30 shrink-0 overflow-hidden flex items-center justify-center">
+                            <RomCoverImage
+                              base={item.fileName}
+                              alt={displayTitle}
+                              className="w-full h-full object-cover"
+                            />
+                          </div>
+                        )}
                         <div className="flex-1 min-w-0">
                           <div className="text-[11px] font-black text-black truncate leading-tight">
                             {displayTitle}
@@ -3793,14 +3790,24 @@ function ArenaContent() {
 
           {/* FALLBACK NOTICE IF SELECTED ROM WAS NOT YET IN CLOUD BUCKET */}
           {fallbackNotice && !localRomObjectUrl && (
-            <div className="bg-amber-50 border-2 border-amber-500 text-amber-950 p-3 text-xs flex items-center justify-between flex-wrap gap-2">
-              <span>{fallbackNotice}</span>
-              <button
-                onClick={() => localRomInputRef.current?.click()}
-                className="px-2.5 py-1 bg-black text-white font-mono text-[10px] font-bold uppercase rounded-xs cursor-pointer shrink-0"
-              >
-                Load Local SEGA / SNES / NES File
-              </button>
+            <div className="bg-amber-50 border border-amber-400 text-amber-950 px-3 py-2 text-[11px] flex items-center justify-between gap-2">
+              <span className="truncate">{fallbackNotice}</span>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  onClick={() => localRomInputRef.current?.click()}
+                  className="px-2 py-1 bg-black text-white font-mono text-[10px] font-bold uppercase rounded-xs cursor-pointer"
+                >
+                  Load Local ROM
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFallbackNotice(null)}
+                  className="px-1.5 py-1 text-amber-900 hover:text-black font-mono text-xs font-bold cursor-pointer"
+                  title="Dismiss"
+                >
+                  ✕
+                </button>
+              </div>
             </div>
           )}
 
@@ -5308,21 +5315,27 @@ function ArenaContent() {
             </div>
           </div>
 
-          {/* CARD 3: HIGH SCORE & DISTANCE GONE LEADERBOARD */}
-          <div className="bg-white border border-black/20 p-4 shadow-xs">
-            <div className="flex items-center justify-between border-b border-black/15 pb-2.5 mb-3">
-              <div className="flex items-center gap-1.5">
-                <Trophy className="w-4 h-4 text-amber-600" />
-                <h3 className="font-mono font-black text-xs uppercase tracking-wider text-black">
-                  High Scores &amp; Distance
+          {/* CARD 3: HIGH SCORE & DISTANCE GONE LEADERBOARD (COLLAPSIBLE) */}
+          <div className="bg-white border border-black/20 p-3 shadow-xs">
+            <button
+              type="button"
+              onClick={() => setIsHighScoresOpen(o => !o)}
+              className="w-full flex items-center justify-between gap-2 cursor-pointer text-left"
+            >
+              <div className="flex items-center gap-1.5 min-w-0">
+                <Trophy className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                <h3 className="font-mono font-black text-[11px] uppercase tracking-wider text-black truncate">
+                  High Scores ({highScores.length})
                 </h3>
               </div>
-              <span className="font-mono text-[10px] font-black bg-amber-100 border border-amber-400 px-1.5 py-0.5 text-amber-950 truncate max-w-[110px]">
-                {activeGameKey}
+              <span className="font-mono text-[10px] font-bold text-slate-500 shrink-0">
+                {isHighScoresOpen ? '▴ Hide' : '▾ Open'}
               </span>
-            </div>
+            </button>
 
-            <form onSubmit={handleSubmitHighScore} className="space-y-2 mb-3">
+            {isHighScoresOpen && (
+              <div className="mt-3 pt-2.5 border-t border-black/15">
+                <form onSubmit={handleSubmitHighScore} className="space-y-2 mb-3">
               <div className="grid grid-cols-2 gap-1.5">
                 <input
                   type="text"
@@ -5415,23 +5428,31 @@ function ArenaContent() {
                 ))
               )}
             </div>
+              </div>
+            )}
           </div>
 
-          {/* CARD 4: SAVE STATE PROGRESS LOG */}
-          <div className="bg-white border-2 border-black p-4 shadow-[4px_4px_0px_rgba(0,0,0,1)]">
-            <div className="flex items-center justify-between border-b border-black/15 pb-2.5 mb-3">
-              <div className="flex items-center gap-1.5">
-                <Save className="w-4 h-4 text-emerald-700" />
-                <h3 className="font-mono font-black text-xs uppercase tracking-wider text-black">
-                  Save State Progress Log
+          {/* CARD 4: SAVE STATE PROGRESS LOG (COLLAPSIBLE) */}
+          <div className="bg-white border border-black/20 p-3 shadow-xs">
+            <button
+              type="button"
+              onClick={() => setIsSaveLogOpen(o => !o)}
+              className="w-full flex items-center justify-between gap-2 cursor-pointer text-left"
+            >
+              <div className="flex items-center gap-1.5 min-w-0">
+                <Save className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                <h3 className="font-mono font-black text-[11px] uppercase tracking-wider text-black truncate">
+                  Save State Log ({saveStateLog.filter((s) => s.gameKey === activeGameKey).length})
                 </h3>
               </div>
-              <span className="font-mono text-[10px] font-bold text-slate-500">
-                {saveStateLog.filter((s) => s.gameKey === activeGameKey).length} for game
+              <span className="font-mono text-[10px] font-bold text-slate-500 shrink-0">
+                {isSaveLogOpen ? '▴ Hide' : '▾ Open'}
               </span>
-            </div>
+            </button>
 
-            <div className="flex gap-1.5 mb-2">
+            {isSaveLogOpen && (
+              <div className="mt-3 pt-2.5 border-t border-black/15">
+                <div className="flex gap-1.5 mb-2">
               <input
                 type="text"
                 value={saveNoteInput}
@@ -5520,6 +5541,8 @@ function ArenaContent() {
                 })
               )}
             </div>
+              </div>
+            )}
           </div>
         </div>
       </div>
