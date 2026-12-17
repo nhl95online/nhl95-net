@@ -194,8 +194,8 @@ const AWARD_DEFINITIONS: Record<
   17: {
     award_id: 17,
     name: 'Hot!Hot!Hot!',
-    nhl_comparable: 'Highest Scoring Heater',
-    description: 'Most electrifying single-season goal per game pace in the W',
+    nhl_comparable: '--',
+    description: 'Hottest Babe — custom image or link showcase',
     category: 'skater',
     default_url: 'https://prdfunbzqsvqlyiwmuqp.supabase.co/storage/v1/object/public/awards/JustBabes.png'
   },
@@ -658,14 +658,7 @@ export default function AwardsPage() {
             ensureAward(14, poForSeason[0].player_id, poForSeason[0].team_id);
           }
 
-          // 17: Hot!Hot!Hot! (Highest Goals Per Game heater, 30+ GP)
-          const heaterPool = skaters.filter((s: any) => Number(s.gp) >= 30);
-          if (heaterPool.length > 0) {
-            const bestHeater = [...heaterPool].sort(
-              (a, b) => (Number(b.total_goals || 0) / Number(b.gp || 1)) - (Number(a.total_goals || 0) / Number(a.gp || 1))
-            )[0];
-            if (bestHeater) ensureAward(17, Number(bestHeater.player_id), Number(bestHeater.team_id));
-          }
+          // 17: Hot!Hot!Hot! — custom image / link provided manually (no auto-generated skater stats)
 
           // 20: Sopranoless (Lady Byng: 35+ GP, lowest PIM + high points)
           const byngPool = skaters.filter((s: any) => Number(s.gp) >= 35 && Number(s.total_points) >= 40);
@@ -706,7 +699,7 @@ export default function AwardsPage() {
 
           winners.sort((a, b) => b.league_id - a.league_id);
 
-          if (winners.length > 0 || aid === 22) {
+          if (winners.length > 0 || aid === 22 || aid === 17) {
             compiledAwards.push({
               award_id: aid,
               award_name: def?.name || meta?.name || `Award #${aid}`,
@@ -812,7 +805,7 @@ export default function AwardsPage() {
                       </h3>
                     </div>
                     <span className="bg-yellow-400 text-black font-black text-[10px] uppercase px-1.5 py-0.5 shrink-0">
-                      {activeWinner ? activeWinner.season_badge : award.award_id === 22 ? 'HOF' : 'W'}
+                      {activeWinner ? activeWinner.season_badge : award.award_id === 22 ? 'HOF' : award.award_id === 17 ? 'IMG' : 'W'}
                     </span>
                   </div>
 
@@ -838,11 +831,16 @@ export default function AwardsPage() {
                           <span className="text-[8px] font-black uppercase tracking-widest px-1 py-0.2 bg-black text-white">
                             {activeWinner
                               ? (isLatest ? `LATEST (${activeWinner.season_badge})` : `${activeWinner.season_badge} WINNER`)
-                              : 'INDUCTED ONLY'}
+                              : award.award_id === 17
+                                ? 'IMAGE / LINK'
+                                : 'INDUCTED ONLY'}
                           </span>
                         </div>
-                        <p className="text-sm sm:text-base font-black italic leading-tight text-black truncate" title={activeWinner?.winner_name || 'No Inductees Yet'}>
-                          {activeWinner?.winner_name || 'No Inductees Yet'}
+                        <p
+                          className="text-sm sm:text-base font-black italic leading-tight text-black truncate"
+                          title={activeWinner?.winner_name || (award.award_id === 17 ? 'Image / Link Pending' : 'No Inductees Yet')}
+                        >
+                          {activeWinner?.winner_name || (award.award_id === 17 ? 'Image / Link Pending' : 'No Inductees Yet')}
                         </p>
 
                         <div className="flex items-center gap-1.5 mt-1">
@@ -856,7 +854,11 @@ export default function AwardsPage() {
                             <Shield className="w-3.5 h-3.5 text-stone-500 shrink-0" />
                           )}
                           <p className="font-bold text-[10px] uppercase tracking-tight text-stone-800 truncate">
-                            {activeWinner ? (activeWinner.subtitle_name || activeWinner.team_name) : 'Official Inductees Only'}
+                            {activeWinner
+                              ? (activeWinner.subtitle_name || activeWinner.team_name)
+                              : award.award_id === 17
+                                ? 'Custom Image Showcase'
+                                : 'Official Inductees Only'}
                           </p>
                         </div>
                       </div>
@@ -912,7 +914,9 @@ export default function AwardsPage() {
                       </div>
                     ) : (
                       <div className="bg-stone-100 border border-black/15 px-2.5 py-2 text-[10px] font-mono font-bold uppercase text-stone-600">
-                        Reserved for official Hall Of Fame inductees only.
+                        {award.award_id === 17
+                          ? 'Custom image or link needed for this award.'
+                          : 'Reserved for official Hall Of Fame inductees only.'}
                       </div>
                     )}
                   </div>
