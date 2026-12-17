@@ -1568,7 +1568,13 @@ export default function TradesPage() {
 
         {/* 1. COMPACT HEADER & DROPDOWN CONTROLS BAR */}
         <div className="border-b-2 border-black pb-2.5 mb-3 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 flex-wrap">
+            <Link
+              href="/"
+              className="px-2.5 py-1 bg-white hover:bg-black hover:text-white border border-black font-mono text-[11px] font-black uppercase transition shrink-0"
+            >
+              &larr; Back
+            </Link>
             <h1 className="text-xl sm:text-2xl font-black uppercase tracking-tight leading-none">
               Trade Machine
             </h1>
