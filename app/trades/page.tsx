@@ -1147,6 +1147,40 @@ export default function TradesPage() {
     setTeamBSendingPlayers([]);
     setTeamBSendingPicks([]);
   };
+  const handleSwapSides = () => {
+    playTradeSfx('add');
+    const prevA = teamAId;
+    const prevB = teamBId;
+    const prevAPlayers = [...teamASendingPlayers];
+    const prevAPicks = [...teamASendingPicks];
+    const prevBPlayers = [...teamBSendingPlayers];
+    const prevBPicks = [...teamBSendingPicks];
+    setTeamAId(prevB);
+    setTeamBId(prevA);
+    setTeamASendingPlayers(prevBPlayers);
+    setTeamASendingPicks(prevBPicks);
+    setTeamBSendingPlayers(prevAPlayers);
+    setTeamBSendingPicks(prevAPicks);
+  };
+
+  const posSummary = (players: PlayerAsset[]) => {
+    if (players.length === 0) return '0 Players';
+    const counts: Record<string, number> = {};
+    players.forEach(p => {
+      const k = (p.pos || 'F').toUpperCase().startsWith('G') ? 'G' : (p.pos || 'F').toUpperCase().startsWith('D') ? 'D' : 'F';
+      counts[k] = (counts[k] || 0) + 1;
+    });
+    return Object.entries(counts).map(([k, v]) => `${v}${k}`).join(', ');
+  };
+  const avgOvr = (players: PlayerAsset[]) =>
+    players.length > 0 ? (players.reduce((s, p) => s + Number(p.ovr || 0), 0) / players.length).toFixed(1) : '—';
+  const topPieceLabel = (players: PlayerAsset[], picks: PickAsset[]) => {
+    const topP = [...players].sort((a, b) => b.ovr - a.ovr)[0];
+    const topPk = [...picks].sort((a, b) => b.value - a.value)[0];
+    if (topP && (!topPk || topP.ovr >= topPk.value)) return `${topP.name} (OVR ${topP.ovr})`;
+    if (topPk) return `${topPk.year} ${topPk.round} Rd (${topPk.value} pts)`;
+    return 'None';
+  };
 
   const copyTradeForDiscord = () => {
     const activeLeagueName = activeSimConfig.currentSeasonName;
@@ -1864,9 +1898,22 @@ export default function TradesPage() {
                           </div>
                         )}
                         <div className="min-w-0 flex-1">
-                          <span className="text-[10px] font-bold uppercase border border-black bg-white px-2 py-0.5 inline-block font-mono mb-1">
-                            TEAM A
-                          </span>
+                          <div className="flex items-center gap-1.5 flex-wrap mb-1">
+                            <span className="text-[10px] font-bold uppercase border border-black bg-white px-2 py-0.5 inline-block font-mono">
+                              TEAM A
+                            </span>
+                            {totalTradeVolume > 0 && (
+                              <span className={`text-[10px] font-black uppercase px-1.5 py-0.5 border font-mono ${
+                                teamAGrade.startsWith('A')
+                                  ? 'bg-emerald-600 text-white border-emerald-800'
+                                  : teamAGrade.startsWith('B')
+                                    ? 'bg-amber-400 text-black border-black'
+                                    : 'bg-red-600 text-white border-red-900'
+                              }`}>
+                                GRADE {teamAGrade}
+                              </span>
+                            )}
+                          </div>
                           <h4 className="font-black text-sm md:text-base uppercase tracking-tight leading-snug text-black">
                             {teamA?.team_name || 'Team A'}
                           </h4>
@@ -1882,10 +1929,16 @@ export default function TradesPage() {
                       </div>
                     </div>
 
-                    <div className="mt-4 pt-2 border-t border-black/15 flex items-center justify-between">
-                      <span className="text-[10px] uppercase font-bold text-neutral-600 tracking-wider">OUTGOING TOTAL</span>
-                      <div className="border border-black bg-white px-3 py-1 font-black font-mono text-base text-black shadow-2xs">
-                        {teamATotalVal} PTS
+                    <div className="mt-3 pt-2 border-t border-black/15 space-y-1">
+                      <div className="flex items-center justify-between text-[10px] font-mono text-neutral-600">
+                        <span>Players: {teamAPlayersVal} pts</span>
+                        <span>Picks: {teamAPicksVal} pts</span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] uppercase font-bold text-neutral-600 tracking-wider">OUTGOING TOTAL</span>
+                        <div className="border border-black bg-white px-3 py-1 font-black font-mono text-base text-black shadow-2xs">
+                          {teamATotalVal} PTS
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -1913,26 +1966,38 @@ export default function TradesPage() {
                       ) : (
                         <div className="space-y-1.5 max-h-44 overflow-y-auto pr-1">
                           {teamASendingPlayers.map(p => (
-                            <div
+                            <button
+                              type="button"
                               key={p.id}
-                              className="border border-black bg-white px-2.5 py-1 text-xs font-bold flex items-center justify-between shadow-2xs"
+                              onClick={() => togglePlayerA(p)}
+                              title="Click to remove"
+                              className="w-full border border-black bg-white hover:bg-red-50 px-2.5 py-1 text-xs font-bold flex items-center justify-between shadow-2xs cursor-pointer transition group"
                             >
                               <span className="truncate">{p.name}</span>
-                              <span className="font-mono text-[10px] bg-neutral-100 border border-neutral-300 px-1.5 py-0.2 ml-1 font-black shrink-0">
-                                OVR {p.ovr}
+                              <span className="flex items-center gap-1 shrink-0 ml-1">
+                                <span className="font-mono text-[10px] bg-neutral-100 border border-neutral-300 px-1.5 py-0.2 font-black">
+                                  OVR {p.ovr}
+                                </span>
+                                <span className="text-red-600 opacity-0 group-hover:opacity-100 font-black text-[10px]">✕</span>
                               </span>
-                            </div>
+                            </button>
                           ))}
                           {teamASendingPicks.map(pk => (
-                            <div
+                            <button
+                              type="button"
                               key={pk.id}
-                              className="border border-black bg-white px-2.5 py-1 text-xs font-bold flex items-center justify-between shadow-2xs"
+                              onClick={() => togglePickA(pk)}
+                              title="Click to remove"
+                              className="w-full border border-black bg-white hover:bg-red-50 px-2.5 py-1 text-xs font-bold flex items-center justify-between shadow-2xs cursor-pointer transition group text-left"
                             >
-                              <span>{pk.year} {pk.round} Rd{pk.pickNumber ? ` (#${pk.pickNumber})` : ''}{pk.origAbbr ? ` (via ${pk.origAbbr})` : ''}</span>
-                              <span className="font-mono text-[10px] bg-neutral-100 border border-neutral-300 px-1.5 py-0.2 ml-1 font-black shrink-0">
-                                {pk.value} pts
+                              <span className="truncate">{pk.year} {pk.round} Rd{pk.pickNumber ? ` (#${pk.pickNumber})` : ''}{pk.origAbbr ? ` (via ${pk.origAbbr})` : ''}</span>
+                              <span className="flex items-center gap-1 shrink-0 ml-1">
+                                <span className="font-mono text-[10px] bg-neutral-100 border border-neutral-300 px-1.5 py-0.2 font-black">
+                                  {pk.value} pts
+                                </span>
+                                <span className="text-red-600 opacity-0 group-hover:opacity-100 font-black text-[10px]">✕</span>
                               </span>
-                            </div>
+                            </button>
                           ))}
                         </div>
                       )}
@@ -1946,16 +2011,24 @@ export default function TradesPage() {
                     </div>
                   </div>
 
-                  {/* 3. CENTRAL BALANCE INDICATOR */}
-                  <div className="w-full lg:w-[6%] flex items-center justify-center py-2 lg:py-0">
+                  {/* 3. CENTRAL BALANCE INDICATOR & SWAP */}
+                  <div className="w-full lg:w-[6%] flex lg:flex-col items-center justify-center gap-1.5 py-2 lg:py-0">
                     <div className="bg-black text-white border border-black px-2.5 py-1.5 text-[10px] font-mono font-bold uppercase flex items-center gap-1 shadow-2xs whitespace-nowrap">
                       <Scale className="w-3 h-3" />
-                      <span>DIFF: ±{valDifference} PTS</span>
+                      <span>±{valDifference}</span>
                     </div>
+                    <button
+                      type="button"
+                      onClick={handleSwapSides}
+                      title="Swap Team A & Team B"
+                      className="bg-white hover:bg-amber-400 text-black border border-black px-2 py-1 text-[10px] font-mono font-black uppercase cursor-pointer transition hover:scale-105 active:scale-95"
+                    >
+                      ⇄ Swap
+                    </button>
                   </div>
 
                   {/* 4. TEAM B OUTGOING ASSET PACKAGE */}
-                  <div className="w-full lg:w-[22%] bg-[#fdfaf5] border border-black p-3 flex flex-col justify-between shadow-2xs">
+                  <div className={`w-full lg:w-[22%] bg-[#fdfaf5] border border-black p-3 flex flex-col justify-between shadow-2xs transition-transform duration-200 ${pulseSide === 'B' ? 'scale-[1.02] ring-2 ring-amber-400' : ''}`}>
                     <div>
                       <div className="border border-black bg-white px-2.5 py-1.5 text-xs font-mono font-black uppercase flex items-center justify-center gap-2 mb-2.5 shadow-2xs">
                         {teamB?.logo_url && (
@@ -1977,26 +2050,38 @@ export default function TradesPage() {
                       ) : (
                         <div className="space-y-1.5 max-h-44 overflow-y-auto pr-1">
                           {teamBSendingPlayers.map(p => (
-                            <div
+                            <button
+                              type="button"
                               key={p.id}
-                              className="border border-black bg-white px-2.5 py-1 text-xs font-bold flex items-center justify-between shadow-2xs"
+                              onClick={() => togglePlayerB(p)}
+                              title="Click to remove"
+                              className="w-full border border-black bg-white hover:bg-red-50 px-2.5 py-1 text-xs font-bold flex items-center justify-between shadow-2xs cursor-pointer transition group"
                             >
                               <span className="truncate">{p.name}</span>
-                              <span className="font-mono text-[10px] bg-neutral-100 border border-neutral-300 px-1.5 py-0.2 ml-1 font-black shrink-0">
-                                OVR {p.ovr}
+                              <span className="flex items-center gap-1 shrink-0 ml-1">
+                                <span className="font-mono text-[10px] bg-neutral-100 border border-neutral-300 px-1.5 py-0.2 font-black">
+                                  OVR {p.ovr}
+                                </span>
+                                <span className="text-red-600 opacity-0 group-hover:opacity-100 font-black text-[10px]">✕</span>
                               </span>
-                            </div>
+                            </button>
                           ))}
                           {teamBSendingPicks.map(pk => (
-                            <div
+                            <button
+                              type="button"
                               key={pk.id}
-                              className="border border-black bg-white px-2.5 py-1 text-xs font-bold flex items-center justify-between shadow-2xs"
+                              onClick={() => togglePickB(pk)}
+                              title="Click to remove"
+                              className="w-full border border-black bg-white hover:bg-red-50 px-2.5 py-1 text-xs font-bold flex items-center justify-between shadow-2xs cursor-pointer transition group text-left"
                             >
-                              <span>{pk.year} {pk.round} Rd{pk.pickNumber ? ` (#${pk.pickNumber})` : ''}{pk.origAbbr ? ` (via ${pk.origAbbr})` : ''}</span>
-                              <span className="font-mono text-[10px] bg-neutral-100 border border-neutral-300 px-1.5 py-0.2 ml-1 font-black shrink-0">
-                                {pk.value} pts
+                              <span className="truncate">{pk.year} {pk.round} Rd{pk.pickNumber ? ` (#${pk.pickNumber})` : ''}{pk.origAbbr ? ` (via ${pk.origAbbr})` : ''}</span>
+                              <span className="flex items-center gap-1 shrink-0 ml-1">
+                                <span className="font-mono text-[10px] bg-neutral-100 border border-neutral-300 px-1.5 py-0.2 font-black">
+                                  {pk.value} pts
+                                </span>
+                                <span className="text-red-600 opacity-0 group-hover:opacity-100 font-black text-[10px]">✕</span>
                               </span>
-                            </div>
+                            </button>
                           ))}
                         </div>
                       )}
@@ -2015,9 +2100,22 @@ export default function TradesPage() {
                     <div>
                       <div className="flex items-start gap-3 justify-end text-right">
                         <div className="min-w-0 flex-1">
-                          <span className="text-[10px] font-bold uppercase border border-black bg-white px-2 py-0.5 inline-block font-mono mb-1">
-                            TEAM B
-                          </span>
+                          <div className="flex items-center justify-end gap-1.5 flex-wrap mb-1">
+                            {totalTradeVolume > 0 && (
+                              <span className={`text-[10px] font-black uppercase px-1.5 py-0.5 border font-mono ${
+                                teamBGrade.startsWith('A')
+                                  ? 'bg-emerald-600 text-white border-emerald-800'
+                                  : teamBGrade.startsWith('B')
+                                    ? 'bg-amber-400 text-black border-black'
+                                    : 'bg-red-600 text-white border-red-900'
+                              }`}>
+                                GRADE {teamBGrade}
+                              </span>
+                            )}
+                            <span className="text-[10px] font-bold uppercase border border-black bg-white px-2 py-0.5 inline-block font-mono">
+                              TEAM B
+                            </span>
+                          </div>
                           <h4 className="font-black text-sm md:text-base uppercase tracking-tight leading-snug text-black">
                             {teamB?.team_name || 'Team B'}
                           </h4>
@@ -2048,10 +2146,16 @@ export default function TradesPage() {
                       </div>
                     </div>
 
-                    <div className="mt-4 pt-2 border-t border-black/15 flex items-center justify-between">
-                      <span className="text-[10px] uppercase font-bold text-neutral-600 tracking-wider">OUTGOING TOTAL</span>
-                      <div className="border border-black bg-white px-3 py-1 font-black font-mono text-base text-black shadow-2xs">
-                        {teamBTotalVal} PTS
+                    <div className="mt-3 pt-2 border-t border-black/15 space-y-1">
+                      <div className="flex items-center justify-between text-[10px] font-mono text-neutral-600">
+                        <span>Players: {teamBPlayersVal} pts</span>
+                        <span>Picks: {teamBPicksVal} pts</span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] uppercase font-bold text-neutral-600 tracking-wider">OUTGOING TOTAL</span>
+                        <div className="border border-black bg-white px-3 py-1 font-black font-mono text-base text-black shadow-2xs">
+                          {teamBTotalVal} PTS
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -2059,19 +2163,61 @@ export default function TradesPage() {
                 </div>
               </div>
 
-              {/* PROPORTIONAL VOLUME BALANCE METER (SOLID BLACK VS WHITE AS IN MOCKUP) */}
+              {/* DETAILED TRADE BREAKDOWN STRIP */}
+              {totalTradeVolume > 0 && (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-2 text-[11px] font-mono bg-[#faf8f5] border border-black/25 p-2.5">
+                  <div className="border border-black/15 bg-white px-2.5 py-1.5">
+                    <div className="text-[9px] font-black uppercase text-neutral-500">
+                      {teamA?.abbreviation || 'TEAM A'} SENDING BREAKDOWN
+                    </div>
+                    <div className="font-bold text-black mt-0.5">
+                      {posSummary(teamASendingPlayers)} &bull; Avg OVR {avgOvr(teamASendingPlayers)} &bull; {teamASendingPicks.length} Picks
+                    </div>
+                    <div className="text-[10px] text-amber-800 font-bold truncate">
+                      ⭐ Top: {topPieceLabel(teamASendingPlayers, teamASendingPicks)}
+                    </div>
+                  </div>
+                  <div className="border border-black/15 bg-white px-2.5 py-1.5 text-center flex flex-col justify-center">
+                    <div className="text-[9px] font-black uppercase text-neutral-500">NET VALUE IMPACT</div>
+                    <div className="font-black text-xs mt-0.5">
+                      {teamA?.abbreviation || 'A'}:{' '}
+                      <span className={teamBTotalVal - teamATotalVal >= 0 ? 'text-emerald-700' : 'text-red-700'}>
+                        {teamBTotalVal - teamATotalVal >= 0 ? `+${teamBTotalVal - teamATotalVal}` : teamBTotalVal - teamATotalVal}
+                      </span>{' '}
+                      | {teamB?.abbreviation || 'B'}:{' '}
+                      <span className={teamATotalVal - teamBTotalVal >= 0 ? 'text-emerald-700' : 'text-red-700'}>
+                        {teamATotalVal - teamBTotalVal >= 0 ? `+${teamATotalVal - teamBTotalVal}` : teamATotalVal - teamBTotalVal}
+                      </span>
+                    </div>
+                    <div className="text-[10px] text-neutral-600">Total Volume: {totalTradeVolume} PTS</div>
+                  </div>
+                  <div className="border border-black/15 bg-white px-2.5 py-1.5 md:text-right">
+                    <div className="text-[9px] font-black uppercase text-neutral-500">
+                      {teamB?.abbreviation || 'TEAM B'} SENDING BREAKDOWN
+                    </div>
+                    <div className="font-bold text-black mt-0.5">
+                      {posSummary(teamBSendingPlayers)} &bull; Avg OVR {avgOvr(teamBSendingPlayers)} &bull; {teamBSendingPicks.length} Picks
+                    </div>
+                    <div className="text-[10px] text-amber-800 font-bold truncate">
+                      ⭐ Top: {topPieceLabel(teamBSendingPlayers, teamBSendingPicks)}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* PROPORTIONAL VOLUME BALANCE METER */}
               <div>
                 <div className="flex justify-between text-[11px] font-mono font-bold text-black mb-1">
                   <span>{teamA?.abbreviation || 'Team A'}: {teamATotalVal} pts ({teamATotalVal + teamBTotalVal > 0 ? Math.round((teamATotalVal / (teamATotalVal + teamBTotalVal)) * 100) : 50}%)</span>
                   <span>{teamB?.abbreviation || 'Team B'}: {teamBTotalVal} pts ({teamATotalVal + teamBTotalVal > 0 ? Math.round((teamBTotalVal / (teamATotalVal + teamBTotalVal)) * 100) : 50}%)</span>
                 </div>
-                <div className="w-full bg-white h-3 border-2 border-black overflow-hidden flex">
+                <div className="w-full bg-white h-3.5 border-2 border-black overflow-hidden flex">
                   <div
-                    className="bg-black h-full transition-all duration-300"
+                    className="bg-gradient-to-r from-emerald-700 to-black h-full transition-all duration-500"
                     style={{ width: `${teamATotalVal + teamBTotalVal > 0 ? (teamATotalVal / (teamATotalVal + teamBTotalVal)) * 100 : 50}%` }}
                   />
                   <div
-                    className="bg-white h-full transition-all duration-300"
+                    className="bg-gradient-to-r from-amber-300 to-amber-500 h-full transition-all duration-500"
                     style={{ width: `${teamATotalVal + teamBTotalVal > 0 ? (teamBTotalVal / (teamATotalVal + teamBTotalVal)) * 100 : 50}%` }}
                   />
                 </div>
