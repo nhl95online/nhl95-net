@@ -1371,6 +1371,8 @@ function ArenaContent() {
   const [librarySearch, setLibrarySearch] = useState('');
   const [romGenre, setRomGenre] = useState<RomGenre | 'all'>('League');
   const [romVaultMenuOpen, setRomVaultMenuOpen] = useState(false);
+  const [hostMenuOpen, setHostMenuOpen] = useState(false);
+  const [toolsMenuOpen, setToolsMenuOpen] = useState(false);
   const genreCounts = useMemo(() => {
     const counts = new Map<string, number>();
     bucketRomItems.forEach(item => counts.set(item.genre, (counts.get(item.genre) || 0) + 1));
@@ -3289,61 +3291,78 @@ function ArenaContent() {
             {activeArenaTab !== 'ice' && (
               <button
                 onClick={() => setActiveArenaTab('ice')}
-                className="bg-emerald-500 hover:bg-emerald-400 text-black border border-black px-3.5 py-1.5 text-xs font-mono font-black uppercase rounded-xs flex items-center gap-1.5 cursor-pointer transition shadow-xs"
+                className="bg-emerald-500 hover:bg-emerald-400 text-black border border-black px-3 py-1.5 text-xs font-mono font-black uppercase rounded-xs flex items-center gap-1.5 cursor-pointer transition shadow-xs"
               >
                 <Play className="w-3.5 h-3.5 fill-black" />
                 <span>Return to Game</span>
               </button>
             )}
-            <button
-              onClick={() => handleHostOpenRoom(false)}
-              className="bg-blue-600 hover:bg-blue-500 text-white border border-blue-400 px-3 py-1.5 text-xs font-mono font-black uppercase rounded-xs flex items-center gap-1.5 cursor-pointer transition shadow-xs"
-              title="Open a 1v1 (2-Player) Online Match Room"
-            >
-              <Users className="w-3.5 h-3.5" />
-              <span>Host 1v1 (2P)</span>
-            </button>
-            <button
-              onClick={() => handleHostOpenRoom(true)}
-              className="bg-cyan-600 hover:bg-cyan-500 text-white border border-cyan-300 px-3 py-1.5 text-xs font-mono font-black uppercase rounded-xs flex items-center gap-1.5 cursor-pointer transition shadow-xs"
-              title="Open a 2-on-2 (4-Player EA 4-Way Play) Online Match Room"
-            >
-              <Users className="w-3.5 h-3.5" />
-              <span>Host 2v2 (4P)</span>
-            </button>
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setHostMenuOpen(o => !o)}
+                className="bg-blue-600 hover:bg-blue-500 text-white border border-blue-400 px-3 py-1.5 text-xs font-mono font-black uppercase rounded-xs flex items-center gap-1.5 cursor-pointer transition shadow-xs"
+                title="Host an Online Multiplayer Match Room"
+              >
+                <Users className="w-3.5 h-3.5" />
+                <span>Host Match ▾</span>
+              </button>
+              {hostMenuOpen && (
+                <>
+                  <div className="fixed inset-0 z-40" onClick={() => setHostMenuOpen(false)} />
+                  <div className="absolute right-0 top-full mt-1 z-50 w-52 bg-white text-black border border-black/30 shadow-md py-1 font-mono text-xs">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setHostMenuOpen(false);
+                        handleHostOpenRoom(false);
+                      }}
+                      className="w-full px-3 py-2 text-left hover:bg-blue-50 font-bold flex items-center justify-between cursor-pointer"
+                    >
+                      <span>Host 1v1 (2P)</span>
+                      <span className="text-[10px] text-slate-500">H2H</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setHostMenuOpen(false);
+                        handleHostOpenRoom(true);
+                      }}
+                      className="w-full px-3 py-2 text-left hover:bg-cyan-50 font-bold flex items-center justify-between cursor-pointer border-t border-slate-100"
+                    >
+                      <span>Host 2v2 (4P)</span>
+                      <span className="text-[10px] text-slate-500">4-Way</span>
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
             <button
               onClick={handleSendStateToDiscord}
               disabled={isSendingToDiscord}
-              className="bg-[#5865F2] hover:bg-[#4752C4] text-white border border-indigo-300 px-3.5 py-1.5 text-xs font-mono font-black uppercase rounded-xs flex items-center gap-1.5 cursor-pointer transition shadow-xs"
+              className="bg-[#5865F2] hover:bg-[#4752C4] text-white border border-indigo-300 px-3 py-1.5 text-xs font-mono font-black uppercase rounded-xs flex items-center gap-1.5 cursor-pointer transition shadow-xs"
               title="Capture and send the live .state file directly to the Discord Save State channel"
             >
               <Send className="w-3.5 h-3.5" />
-              <span>{isSendingToDiscord ? 'Sending to Discord...' : 'Send .State to Discord'}</span>
+              <span>{isSendingToDiscord ? 'Sending...' : 'Send .State'}</span>
             </button>
             <button
               onClick={handleCaptureLiveBoxscore}
-              className="bg-amber-500 hover:bg-amber-400 text-black border border-black px-3.5 py-1.5 text-xs font-mono font-black uppercase rounded-xs flex items-center gap-1.5 cursor-pointer transition shadow-xs"
+              className="bg-amber-500 hover:bg-amber-400 text-black border border-black px-3 py-1.5 text-xs font-mono font-black uppercase rounded-xs flex items-center gap-1.5 cursor-pointer transition shadow-xs"
             >
               <Zap className="w-3.5 h-3.5 fill-black" />
-              <span>1-Click Boxscore</span>
+              <span>Boxscore</span>
             </button>
           </div>
         </div>
 
         {/* Sub-Navigation Bar */}
-        <div className="bg-[#f8f5ee] text-black px-4 py-2 flex items-center justify-between flex-wrap gap-2 border-t border-black font-mono text-xs">
-          <div className="flex items-center gap-1 sm:gap-2 overflow-x-auto">
+        <div className="bg-[#f8f5ee] text-black px-4 py-1.5 flex items-center justify-between flex-wrap gap-2 border-t border-black/20 font-mono text-xs">
+          <div className="flex items-center gap-1.5 flex-wrap">
             {[
               { id: 'ice', label: '🏒 Arena Ice', badge: netplayRole !== 'solo' ? '2P NETPLAY' : emulatorRunning ? 'LIVE' : undefined },
-              { id: 'lobby', label: '🥊 Locker Room Lobby (VS)', badge: `${onlinePlayers.length || 1} ONLINE` },
-              {
-                id: 'records',
-                label: '🏆 Records & AI Brain',
-                badge: arenaRecordsData?.aiModel ? `AI GEN ${arenaRecordsData.aiModel.generation}` : 'ALL-TIME'
-              },
-              { id: 'vault', label: `📚 ROM Vault${romGenre !== 'all' && activeArenaTab === 'vault' ? `: ${romGenre}` : ''} ▾` },
-              { id: 'controller', label: '🕹️ Controller Setup & Test', badge: gamepadInfo ? 'PAD READY' : undefined },
-              { id: 'boxscore', label: '📊 1-Click Boxscore Lab', badge: parsedGame ? 'PARSED' : undefined }
+              { id: 'lobby', label: '🥊 Locker Room (VS)', badge: `${onlinePlayers.length || 1} ONLINE` },
+              { id: 'vault', label: `📚 ROM Vault${romGenre !== 'all' && activeArenaTab === 'vault' ? `: ${romGenre}` : ''} ▾` }
             ].map(tab => tab.id === 'vault' ? (
               <div key={tab.id} className="relative">
                 <button
@@ -3359,7 +3378,7 @@ function ArenaContent() {
                 {romVaultMenuOpen && (
                   <>
                     <div className="fixed inset-0 z-40" onClick={() => setRomVaultMenuOpen(false)} />
-                    <div className="absolute left-0 top-full mt-1 z-50 w-56 bg-white border-2 border-black shadow-[3px_3px_0px_rgba(0,0,0,1)] py-1">
+                    <div className="absolute left-0 top-full mt-1 z-50 w-56 bg-white border border-black/30 shadow-md py-1">
                       {(['all', ...ROM_GENRES] as const).map(g => {
                         const count = g === 'all' ? bucketRomItems.length : genreCounts.get(g) || 0;
                         if (g !== 'all' && count === 0) return null;
@@ -3403,10 +3422,72 @@ function ArenaContent() {
                 )}
               </button>
             ))}
-          </div>
 
-          <div className="hidden md:flex items-center gap-2 text-[11px] text-slate-600">
-            <span>Bucket: <strong>roms ({bucketFiles.length} files)</strong></span>
+            {/* Tools Dropdown (Records & AI Brain, Controller Setup, Boxscore Lab) */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setToolsMenuOpen(o => !o)}
+                className={`px-3 py-1.5 font-bold uppercase text-xs transition cursor-pointer flex items-center gap-1.5 rounded-xs ${
+                  activeArenaTab === 'records' || activeArenaTab === 'controller' || activeArenaTab === 'boxscore'
+                    ? 'bg-black text-white border-b-2 border-amber-500 shadow-2xs'
+                    : 'text-slate-700 hover:bg-black/5'
+                }`}
+              >
+                <span>
+                  {activeArenaTab === 'records'
+                    ? '🏆 Records & AI Brain'
+                    : activeArenaTab === 'controller'
+                    ? '🕹️ Controller Setup'
+                    : activeArenaTab === 'boxscore'
+                    ? '📊 Boxscore Lab'
+                    : '🛠️ Tools'} ▾
+                </span>
+              </button>
+              {toolsMenuOpen && (
+                <>
+                  <div className="fixed inset-0 z-40" onClick={() => setToolsMenuOpen(false)} />
+                  <div className="absolute left-0 top-full mt-1 z-50 w-60 bg-white border border-black/30 shadow-md py-1">
+                    {[
+                      {
+                        id: 'records',
+                        label: '🏆 Records & AI Brain',
+                        badge: arenaRecordsData?.aiModel ? `GEN ${arenaRecordsData.aiModel.generation}` : 'ALL-TIME'
+                      },
+                      {
+                        id: 'controller',
+                        label: '🕹️ Controller Setup & Test',
+                        badge: gamepadInfo ? 'PAD READY' : undefined
+                      },
+                      {
+                        id: 'boxscore',
+                        label: '📊 1-Click Boxscore Lab',
+                        badge: parsedGame ? 'PARSED' : undefined
+                      }
+                    ].map(tool => (
+                      <button
+                        key={tool.id}
+                        type="button"
+                        onClick={() => {
+                          setActiveArenaTab(tool.id as any);
+                          setToolsMenuOpen(false);
+                        }}
+                        className={`w-full flex items-center justify-between px-3 py-2 text-left text-xs font-bold uppercase cursor-pointer ${
+                          activeArenaTab === tool.id ? 'bg-black text-amber-400' : 'hover:bg-amber-50 text-black'
+                        }`}
+                      >
+                        <span>{tool.label}</span>
+                        {tool.badge && (
+                          <span className="bg-emerald-600 text-white text-[9px] px-1.5 py-0.2 rounded font-black">
+                            {tool.badge}
+                          </span>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
           </div>
         </div>
       </div>
@@ -3536,94 +3617,42 @@ function ArenaContent() {
               </span>
             </div>
 
-            {/* Console Logo Folder Buttons */}
-            <div className="p-2.5 border-b border-black/15 bg-[#faf8f5] grid grid-cols-3 gap-1.5">
-              {(
-                [
-                  { id: 'LEAGUE', label: "NHL '95", bg: 'bg-amber-400 text-black border-black', icon: (
-                    <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 shrink-0" fill="currentColor">
-                      <ellipse cx="12" cy="14" rx="9" ry="4" />
-                      <path d="M3 10v4c0 2.2 4 4 9 4s9-1.8 9-4v-4c0 2.2-4 4-9 4s-9-1.8-9-4z" opacity="0.7" />
-                      <ellipse cx="12" cy="10" rx="9" ry="4" />
-                    </svg>
-                  )},
-                  { id: 'SEGA', label: 'SEGA', bg: 'bg-blue-700 text-white border-blue-950', icon: (
-                    <svg viewBox="0 0 64 22" className="h-3 w-auto shrink-0" fill="currentColor">
-                      <text x="2" y="18" fontFamily="Arial Black, sans-serif" fontWeight="900" fontSize="19" letterSpacing="-1">SEGA</text>
-                    </svg>
-                  )},
-                  { id: 'NES', label: 'NES', bg: 'bg-red-600 text-white border-red-950', icon: (
-                    <svg viewBox="0 0 46 22" className="h-3 w-auto shrink-0" fill="currentColor">
-                      <rect x="1" y="2" width="44" height="18" rx="3" fill="none" stroke="currentColor" strokeWidth="2.5" />
-                      <text x="6" y="16" fontFamily="monospace" fontWeight="900" fontSize="14">NES</text>
-                    </svg>
-                  )},
-                  { id: 'SNES', label: 'SNES', bg: 'bg-purple-700 text-white border-purple-950', icon: (
-                    <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 shrink-0">
-                      <circle cx="12" cy="5" r="3" fill="#3b82f6" />
-                      <circle cx="19" cy="12" r="3" fill="#ef4444" />
-                      <circle cx="12" cy="19" r="3" fill="#eab308" />
-                      <circle cx="5" cy="12" r="3" fill="#22c55e" />
-                    </svg>
-                  )},
-                  { id: 'N64', label: 'N64', bg: 'bg-emerald-700 text-white border-emerald-950', icon: (
-                    <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 shrink-0" fill="currentColor">
-                      <path d="M4 4h4l4 8V4h4v16h-4l-4-8v8H4V4z" />
-                    </svg>
-                  )},
-                  { id: 'ATARI', label: 'ATARI', bg: 'bg-orange-600 text-white border-orange-950', icon: (
-                    <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 shrink-0" fill="currentColor">
-                      <rect x="10.5" y="3" width="3" height="18" />
-                      <path d="M9 3c0 8-3 13-7 15v3c5-2 9-8 9-18H9zM15 3c0 8 3 13 7 15v3c-5-2-9-8-9-18h2z" />
-                    </svg>
-                  )},
-                  { id: 'ARCADE', label: 'MAME', bg: 'bg-cyan-600 text-white border-cyan-950', icon: (
-                    <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 shrink-0" fill="currentColor">
-                      <path d="M5 3h14l-1 6H6L5 3zm1 7h12v4H6v-4zm-1 5h14v6H5v-6z" />
-                    </svg>
-                  )},
-                  { id: 'PC', label: 'PC', bg: 'bg-indigo-700 text-white border-indigo-950', icon: (
-                    <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 shrink-0" fill="currentColor">
-                      <rect x="3" y="3" width="18" height="13" rx="1.5" fill="none" stroke="currentColor" strokeWidth="2.2" />
-                      <path d="M8 20h8M12 16v4" stroke="currentColor" strokeWidth="2.2" />
-                    </svg>
-                  )},
-                  { id: 'ALL', label: 'ALL', bg: 'bg-neutral-900 text-white border-black', icon: null }
-                ] as const
-              ).map(btn => {
-                const count = consoleFolderCounts.get(btn.id) || 0;
-                if (btn.id !== 'ALL' && count === 0) return null;
-                const isActive = selectedConsoleFolder === btn.id;
-                return (
-                  <button
-                    key={btn.id}
-                    type="button"
-                    onClick={() => setSelectedConsoleFolder(btn.id)}
-                    className={`px-1.5 py-1.5 border font-mono font-black text-[10px] uppercase flex items-center justify-center gap-1 cursor-pointer transition ${
-                      isActive
-                        ? `${btn.bg} shadow-[1px_1px_0px_rgba(0,0,0,1)]`
-                        : 'bg-white text-black border-black/30 hover:border-black hover:bg-neutral-100'
-                    }`}
-                    title={`${btn.label} (${count} games)`}
-                  >
-                    {btn.icon}
-                    {btn.id !== 'SEGA' && btn.id !== 'NES' && <span className="truncate">{btn.label}</span>}
-                    <span className={`text-[9px] px-1 rounded ${isActive ? 'bg-black/25' : 'bg-black/10'}`}>
-                      {count}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Search Filter */}
-            <div className="p-2 border-b border-black/15">
+            {/* Compact System Filter Dropdown + Search */}
+            <div className="p-2 border-b border-black/15 bg-[#faf8f5] space-y-1.5">
+              <select
+                value={selectedConsoleFolder}
+                onChange={e => setSelectedConsoleFolder(e.target.value as ConsoleFolderTab)}
+                aria-label="Filter by console"
+                className="w-full border border-black/30 focus:border-black bg-white px-2 py-1.5 text-xs font-mono font-black uppercase text-black outline-none cursor-pointer"
+              >
+                {(
+                  [
+                    { id: 'LEAGUE', label: "NHL '95" },
+                    { id: 'SEGA', label: 'SEGA' },
+                    { id: 'NES', label: 'NES' },
+                    { id: 'SNES', label: 'SNES' },
+                    { id: 'N64', label: 'N64' },
+                    { id: 'ATARI', label: 'ATARI' },
+                    { id: 'ARCADE', label: 'MAME' },
+                    { id: 'PC', label: 'PC' },
+                    { id: 'ALL', label: 'ALL SYSTEMS' }
+                  ] as const
+                ).map(opt => {
+                  const count = consoleFolderCounts.get(opt.id) || 0;
+                  if (opt.id !== 'ALL' && count === 0) return null;
+                  return (
+                    <option key={opt.id} value={opt.id}>
+                      {opt.label} ({count})
+                    </option>
+                  );
+                })}
+              </select>
               <input
                 type="text"
                 value={librarySearch}
                 onChange={e => setLibrarySearch(e.target.value)}
                 placeholder={`Filter ${selectedConsoleFolder === 'ALL' ? 'all' : selectedConsoleFolder} games...`}
-                className="w-full border border-black/40 focus:border-black bg-[#faf8f5] px-2.5 py-1 text-xs font-mono text-black outline-none"
+                className="w-full border border-black/30 focus:border-black bg-white px-2.5 py-1 text-xs font-mono text-black outline-none"
               />
             </div>
 
@@ -5086,7 +5115,7 @@ function ArenaContent() {
         {/* =================================================================== */}
         <div className="col-span-12 lg:col-span-3 space-y-4 order-3">
           {/* COACH PROFILE CARD (COMPACT) */}
-          <div className="bg-white border-2 border-black p-2.5 shadow-[3px_3px_0px_rgba(0,0,0,1)] space-y-2">
+          <div className="bg-white border border-black/20 p-2.5 shadow-xs space-y-2">
             <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-200">
               <div className="flex items-center gap-2 min-w-0">
                 <div className="w-9 h-9 rounded-xs bg-black flex items-center justify-center text-white font-serif font-black text-sm shrink-0">
@@ -5167,7 +5196,7 @@ function ArenaContent() {
           </div>
 
           {/* LIVE LOCKER ROOM CHAT & QUICK OPPONENT PICKER */}
-          <div className="bg-white border-2 border-black p-4 shadow-[4px_4px_0px_rgba(0,0,0,1)]">
+          <div className="bg-white border border-black/20 p-4 shadow-xs">
             <div className="flex items-center justify-between border-b border-slate-200 pb-2.5 mb-3">
               <div className="font-mono text-xs font-black uppercase text-black flex items-center gap-1.5">
                 <Users className="w-4 h-4 text-blue-700" />
@@ -5231,47 +5260,56 @@ function ArenaContent() {
               })}
             </div>
 
-            {/* Locker Room Chat Box */}
-            <div className="border-t border-slate-200 pt-3">
-              <div className="text-[10px] font-mono uppercase text-slate-500 font-bold mb-2">
-                LOCKER ROOM CHAT
-              </div>
-              <div className="bg-slate-50 border border-slate-200 rounded p-2.5 h-36 overflow-y-auto space-y-1.5 text-xs mb-2">
-                {chatMessages.length === 0 ? (
-                  <div className="text-slate-400 text-[11px] text-center py-8">
-                    Say hello or ask who&apos;s ready for a game!
+            {/* Collapsible Locker Room Chat Box */}
+            <div className="border-t border-slate-200 pt-2.5">
+              <button
+                type="button"
+                onClick={() => setIsChatOpen(o => !o)}
+                className="w-full flex items-center justify-between text-[10px] font-mono uppercase text-slate-600 hover:text-black font-bold cursor-pointer py-1"
+              >
+                <span>💬 Locker Room Chat ({chatMessages.length})</span>
+                <span>{isChatOpen ? '▴ Hide' : '▾ Open'}</span>
+              </button>
+              {isChatOpen && (
+                <div className="mt-2">
+                  <div className="bg-slate-50 border border-slate-200 rounded p-2.5 h-36 overflow-y-auto space-y-1.5 text-xs mb-2">
+                    {chatMessages.length === 0 ? (
+                      <div className="text-slate-400 text-[11px] text-center py-8">
+                        Say hello or ask who&apos;s ready for a game!
+                      </div>
+                    ) : (
+                      chatMessages.map(m => (
+                        <div key={m.id} className="leading-snug">
+                          <span className="font-bold text-blue-900">{m.senderName}: </span>
+                          <span className="text-slate-800">{m.text}</span>
+                          <span className="text-[9px] text-slate-400 ml-1.5 font-mono">{m.timestamp}</span>
+                        </div>
+                      ))
+                    )}
                   </div>
-                ) : (
-                  chatMessages.map(m => (
-                    <div key={m.id} className="leading-snug">
-                      <span className="font-bold text-blue-900">{m.senderName}: </span>
-                      <span className="text-slate-800">{m.text}</span>
-                      <span className="text-[9px] text-slate-400 ml-1.5 font-mono">{m.timestamp}</span>
-                    </div>
-                  ))
-                )}
-              </div>
-              <form onSubmit={handleSendChat} className="flex gap-1.5">
-                <input
-                  type="text"
-                  value={chatInput}
-                  onChange={e => setChatInput(e.target.value)}
-                  placeholder="Say hello in the Locker Room..."
-                  maxLength={280}
-                  className="flex-1 px-2.5 py-1.5 text-xs border border-slate-300 rounded-xs focus:outline-none focus:border-black"
-                />
-                <button
-                  type="submit"
-                  className="px-3 py-1.5 bg-black hover:bg-amber-500 hover:text-black text-white font-mono text-xs font-bold uppercase rounded-xs cursor-pointer flex items-center gap-1"
-                >
-                  <Send className="w-3 h-3" />
-                </button>
-              </form>
+                  <form onSubmit={handleSendChat} className="flex gap-1.5">
+                    <input
+                      type="text"
+                      value={chatInput}
+                      onChange={e => setChatInput(e.target.value)}
+                      placeholder="Say hello in the Locker Room..."
+                      maxLength={280}
+                      className="flex-1 px-2.5 py-1.5 text-xs border border-slate-300 rounded-xs focus:outline-none focus:border-black"
+                    />
+                    <button
+                      type="submit"
+                      className="px-3 py-1.5 bg-black hover:bg-amber-500 hover:text-black text-white font-mono text-xs font-bold uppercase rounded-xs cursor-pointer flex items-center gap-1"
+                    >
+                      <Send className="w-3 h-3" />
+                    </button>
+                  </form>
+                </div>
+              )}
             </div>
           </div>
 
           {/* CARD 3: HIGH SCORE & DISTANCE GONE LEADERBOARD */}
-          <div className="bg-white border-2 border-black p-4 shadow-[4px_4px_0px_rgba(0,0,0,1)]">
+          <div className="bg-white border border-black/20 p-4 shadow-xs">
             <div className="flex items-center justify-between border-b border-black/15 pb-2.5 mb-3">
               <div className="flex items-center gap-1.5">
                 <Trophy className="w-4 h-4 text-amber-600" />
