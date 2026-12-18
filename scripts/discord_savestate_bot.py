@@ -158,6 +158,7 @@ TEAM_CITY_ALIASES: Dict[str, str] = {
     "OCW": "ORANGE COUNTY", "PIT": "PITTSBURGH", "PRO": "PROVIDENCE", "RIC": "RICHFIELD", "ROC": "ROCKFORD",
     "SHS": "SOUTH HILLS", "SVF": "SUGAR VALLEY", "SUM": "SUMTER", "TAI": "TAIPEI", "TEG": "TEGUCIGALPA",
     "TBP": "THUNDER BAY", "VHV": "VALHALLA", "WDY": "WOODLYNNE", "ETI": "EASTER ISLAND",
+    "BKN": "BROOKLYN", "SUN": "SUNNYVALE",
     "BOS": "BOSTON", "CHI": "CHICAGO", "DTC": "DETROIT", "MTL": "MONTREAL", "NYR": "NEW YORK", "TOR": "TORONTO",
     "DET": "DETROIT", "NY": "NEW YORK", "DEVN HILL": "DEVIN HILL", "RICHMOND": "RICHFIELD", "RFD": "RICHFIELD",
 }
@@ -192,6 +193,8 @@ W_LEAGUE_COACH_MAP: Dict[str, Dict[str, Any]] = {
     "VHV": {"coach_id": 15, "coach_name": "UltraMagnus", "city": "VALHALLA"},
     "WDY": {"coach_id": 63, "coach_name": "NewJerseyKiller", "city": "WOODLYNNE"},
     "ETI": {"coach_id": 18, "coach_name": "LHX", "city": "EASTER ISLAND"},
+    "BKN": {"coach_id": 69, "coach_name": "TongaDeathGrip", "city": "BROOKLYN"},
+    "SUN": {"coach_id": 22, "coach_name": "mcline", "city": "SUNNYVALE"},
 }
 
 
@@ -1244,6 +1247,7 @@ def render_retro_boxscore_png(
         "SHS": "south_hills_shindigaz.png", "SUM": "sumter_trash.png", "SVF": "sugar_valley_firebirds.png",
         "TAI": "taipei_typhoons.png", "TBP": "thunder_bay_pike.png", "TEG": "tegucigalpa_ticklepuss.png",
         "VHV": "valhalla_vikings.png", "WDY": "woodlynne_rats.png",
+        "BKN": "brooklyn_boogie.png", "SUN": "sunnyvale_shithawks.png",
         "BOS": "boston_bruins.png", "CHI": "chicago_black_hawks.png", "DET": "detroit_cougars.png",
         "DTC": "detroit_cougars.png", "MTL": "montreal_canadiens.png", "NYR": "new_york_rangers.png",
         "TOR": "toronto_maple_leafs1.png",
@@ -1279,6 +1283,8 @@ def render_retro_boxscore_png(
         "TEG": f"{SUPABASE_URL}/storage/v1/object/public/teams/Tegucigalpa%20Ticklepuss%20Logo.png",
         "VHV": f"{SUPABASE_URL}/storage/v1/object/public/teams/Valhalla%20Vikings%20Logo.png",
         "WDY": f"{SUPABASE_URL}/storage/v1/object/public/teams/Woodlynne%20Rats%20Logo.png",
+        "BKN": f"{SUPABASE_URL}/storage/v1/object/public/teams/Brooklyn%20Boogie%20Logo.png",
+        "SUN": f"{SUPABASE_URL}/storage/v1/object/public/teams/Sunnyvale%20Shithawks%20Logo.png",
         "BOS": f"{SUPABASE_URL}/storage/v1/object/public/nhl%20logo/boston_bruins%201927.png",
         "CHI": f"{SUPABASE_URL}/storage/v1/object/public/nhl%20logo/chicago_black_hawks%201927.png",
         "DET": f"{SUPABASE_URL}/storage/v1/object/public/nhl%20logo/detroit_cougars%201927.png",
@@ -1344,7 +1350,7 @@ def render_retro_boxscore_png(
         except Exception:
             return s[:17]
 
-    def draw_team_panel(y_top: int, code: str, score: int, goalies: List[Dict[str, Any]], skaters: List[Dict[str, Any]]):
+    def draw_team_panel(y_top: int, code: str, score: int, goalies: List[Dict[str, Any]], skaters: List[Dict[str, Any]], result_tag: str = ""):
         # Wide Team Banner + Neon Green Score
         banner = get_banner(code)
         if banner is not None:
@@ -1353,7 +1359,12 @@ def render_retro_boxscore_png(
         else:
             draw.text((8, y_top + 10), code, fill=WHITE, font=load_font(22, True))
 
-        draw.text((228, y_top + 22), str(score), fill=GREEN, font=f_score, anchor="mm")
+        score_str = str(score)
+        draw.text((228, y_top + 22), score_str, fill=GREEN, font=f_score, anchor="mm")
+        if result_tag:
+            f_tag = load_font(15, True)
+            score_w = draw.textlength(score_str, font=f_score)
+            draw.text((228 + score_w / 2 + 8, y_top + 22), result_tag, fill=GREEN, font=f_tag, anchor="lm")
 
         # Goalies Table
         gy = y_top + 55
@@ -1428,8 +1439,30 @@ def render_retro_boxscore_png(
                 draw.text((cx, ry), val, fill=WHITE, font=f_row, anchor=anc)
             ry += 12
 
-    draw_team_panel(8, away_code, int(game["awayTeam"].get("goals") or 0), game.get("awayGoalies", []), game.get("awaySkaters", []))
-    draw_team_panel(226, home_code, int(game["homeTeam"].get("goals") or 0), game.get("homeGoalies", []), game.get("homeSkaters", []))
+    away_goals = int(game["awayTeam"].get("goals") or 0)
+    home_goals = int(game["homeTeam"].get("goals") or 0)
+    at_obj = game["awayTeam"]
+    ht_obj = game["homeTeam"]
+    is_ot_game = bool(
+        game.get("isOT")
+        or int(at_obj.get("goalsOT") or 0) > 0
+        or int(ht_obj.get("goalsOT") or 0) > 0
+        or int(at_obj.get("shotsOT") or 0) > 0
+        or int(ht_obj.get("shotsOT") or 0) > 0
+        or any(str(g.get("period", "")).upper() == "OT" or g.get("period") == 4 for g in (game.get("goals") or []))
+    )
+    if away_goals == home_goals:
+        away_tag = "T"
+        home_tag = "T"
+    elif is_ot_game:
+        away_tag = "OT" if away_goals > home_goals else ""
+        home_tag = "OT" if home_goals > away_goals else ""
+    else:
+        away_tag = ""
+        home_tag = ""
+
+    draw_team_panel(8, away_code, away_goals, game.get("awayGoalies", []), game.get("awaySkaters", []), away_tag)
+    draw_team_panel(226, home_code, home_goals, game.get("homeGoalies", []), game.get("homeSkaters", []), home_tag)
 
     # --- CENTER COLUMN ---
     cx_mid = 436
@@ -1950,6 +1983,8 @@ def render_standings_and_leaders_png(s_id: int, is_playoff_mode: bool = False) -
         "TEG": f"{SUPABASE_URL}/storage/v1/object/public/teams/Tegucigalpa%20Ticklepuss%20Logo.png",
         "VHV": f"{SUPABASE_URL}/storage/v1/object/public/teams/Valhalla%20Vikings%20Logo.png",
         "WDY": f"{SUPABASE_URL}/storage/v1/object/public/teams/Woodlynne%20Rats%20Logo.png",
+        "BKN": f"{SUPABASE_URL}/storage/v1/object/public/teams/Brooklyn%20Boogie%20Logo.png",
+        "SUN": f"{SUPABASE_URL}/storage/v1/object/public/teams/Sunnyvale%20Shithawks%20Logo.png",
         "BOS": f"{SUPABASE_URL}/storage/v1/object/public/nhl%20logo/boston_bruins%201927.png",
         "CHI": f"{SUPABASE_URL}/storage/v1/object/public/nhl%20logo/chicago_black_hawks%201927.png",
         "DET": f"{SUPABASE_URL}/storage/v1/object/public/nhl%20logo/detroit_cougars%201927.png",
@@ -5266,6 +5301,8 @@ TEAM_DISCORD_META: Dict[str, Dict[str, str]] = {
     "TEG": {"user_id": "582240735793774618", "emoji": "<:THT:918653529953034240>", "nick": "Puss", "logo": f"{SUPABASE_URL}/storage/v1/object/public/teams/Tegucigalpa%20Ticklepuss%20Logo.png"},
     "VHV": {"user_id": "869668599550332958", "emoji": "<:VHV:1303127943098138725>", "nick": "ultramagnus", "logo": f"{SUPABASE_URL}/storage/v1/object/public/teams/Valhalla%20Vikings%20Logo.png"},
     "WDY": {"user_id": "204681486484373505", "emoji": "<:WDY:1300956776652345356>", "nick": "NewJerseyKiller", "logo": f"{SUPABASE_URL}/storage/v1/object/public/teams/Woodlynne%20Rats%20Logo.png"},
+    "BKN": {"user_id": "757966274146992158", "emoji": "<:BKN:1570434753360822364>", "nick": "TongaDeathGrip", "logo": f"{SUPABASE_URL}/storage/v1/object/public/teams/Brooklyn%20Boogie%20Logo.png"},
+    "SUN": {"user_id": "691754174165155941", "emoji": "<:SunnyvaleShithawksLogo:1570438203293438033>", "nick": "mcline", "logo": f"{SUPABASE_URL}/storage/v1/object/public/teams/Sunnyvale%20Shithawks%20Logo.png"},
     # Original 6
     "BOS": {"user_id": "378302345894821909", "emoji": "🐻 **BOS**", "nick": "vancecookcobxin", "logo": f"{SUPABASE_URL}/storage/v1/object/public/nhl%20logo/boston_bruins%201927.png"},
     "CHI": {"user_id": "939897819681161296", "emoji": "🪶 **CHI**", "nick": "Don Don", "logo": f"{SUPABASE_URL}/storage/v1/object/public/nhl%20logo/chicago_black_hawks%201927.png"},
