@@ -6101,6 +6101,7 @@ class NHL95SaveStateBot(discord.Client):
             "GAME ON", "GAMEON", "UNMUTE",
             "BRACKET", "PLAYOFF BRACKET", "PLAYOFFS", "PLAYOFF",
             "STANDINGS", "STANDING", "LEADERS", "LEADER", "LEAGUE LEADERS",
+            "TEAMS", "TEAM LIST", "TEAMS LIST",
             "MODE PLAYOFFS", "PLAYOFF MODE", "PLAYOFFS MODE", "TRIGGER PLAYOFFS", "SET PLAYOFFS",
             "MODE SEASON", "SEASON MODE", "REGULAR SEASON MODE", "TRIGGER SEASON", "SET SEASON",
             "MODE AUTO", "AUTO MODE",
@@ -6134,7 +6135,8 @@ class NHL95SaveStateBot(discord.Client):
             name="📊 Live Standings, Leaders & Playoff Bracket",
             value=(
                 "• **`STANDINGS`** *(or `LEADERS`, `LEAGUE LEADERS`)* — Posts the live **Standings & League Leaders** graphic (`PTS`, `G`, `A`, `GAA`, `SV%`).\n"
-                "• **`BRACKET`** *(or `PLAYOFFS`, `PLAYOFF BRACKET`)* — Posts the live **Playoff Bracket** graphic with series scores & seeds."
+                "• **`BRACKET`** *(or `PLAYOFFS`, `PLAYOFF BRACKET`)* — Posts the live **Playoff Bracket** graphic with series scores & seeds.\n"
+                "• **`TEAMS`** — Lists all teams, 3-letter codes, and coaches in the current season."
             ),
             inline=False,
         )
@@ -6149,6 +6151,59 @@ class NHL95SaveStateBot(discord.Client):
             inline=False,
         )
         embed.set_footer(text="NHL95.net Live Discord Bot • Type LEAGUE OVERVIEW or LEAGUE DATA anytime to view this list")
+        return embed
+
+    @staticmethod
+    def build_season_teams_embed(season_id: int, is_orig6: bool = False) -> discord.Embed:
+        code_badge = get_league_code(season_id)
+        league_title = "Original 6 - Golden Era" if is_orig6 else "The W League"
+        rows = supabase.select(
+            "league_teams",
+            {"select": "abbreviation,team_name,league_coaches(coach_name)", "league_id": f"eq.{season_id}", "order": "abbreviation.asc"},
+        ) or []
+
+        entries: List[str] = []
+        seen_abbrs = set()
+        for r in rows:
+            ab = (r.get("abbreviation") or "").strip().upper()
+            if not ab or ab in seen_abbrs:
+                continue
+            seen_abbrs.add(ab)
+            tname = (r.get("team_name") or ab).strip()
+            lc = r.get("league_coaches")
+            cname = ""
+            if isinstance(lc, dict):
+                cname = (lc.get("coach_name") or "").strip()
+            elif isinstance(lc, list) and lc:
+                cname = (lc[0].get("coach_name") or "").strip()
+            meta = TEAM_DISCORD_META.get(ab, {})
+            if not cname:
+                cname = (meta.get("nick") or "").strip()
+            emoji = meta.get("emoji") or f"**{ab}**"
+            coach_part = f" *({cname})*" if cname else ""
+            entries.append(f"{emoji} **`{ab}`** — {tname}{coach_part}")
+
+        if not entries:
+            orig6_set = {"BOS", "CHI", "DET", "DTC", "MTL", "NYR", "TOR"}
+            for ab in sorted(TEAM_DISCORD_META.keys()):
+                if (ab in orig6_set) != is_orig6:
+                    continue
+                meta = TEAM_DISCORD_META[ab]
+                entries.append(f"{meta.get('emoji') or ab} **`{ab}`** — {meta.get('nick') or ab}")
+
+        embed = discord.Embed(
+            title=f"🏒 Season {season_id} ({code_badge}) — {league_title} Teams ({len(entries)})",
+            description="Type any 3-letter team code below to check remaining games & ping opponents:",
+            color=0xF59E0B if is_orig6 else 0x38BDF8,
+            timestamp=datetime.now(timezone.utc),
+        )
+        if len(entries) > 16:
+            mid = (len(entries) + 1) // 2
+            embed.add_field(name="Teams (A–M)", value="\n".join(entries[:mid]), inline=True)
+            embed.add_field(name="Teams (N–Z)", value="\n".join(entries[mid:]), inline=True)
+        elif entries:
+            embed.add_field(name="Teams", value="\n".join(entries), inline=False)
+        embed.set_footer(text="NHL95.net • Type <TEAM CODE> (e.g. BKN, SUN, VHV) or BRACKET / STANDINGS")
         return embed
 
     async def scan_unanswered_game_commands(self, cutoff: datetime) -> None:
@@ -6205,6 +6260,7 @@ class NHL95SaveStateBot(discord.Client):
             "MODE AUTO", "AUTO MODE",
             "BRACKET", "PLAYOFF BRACKET", "PLAYOFFS", "PLAYOFF",
             "STANDINGS", "STANDING", "LEADERS", "LEADER", "LEAGUE LEADERS",
+            "TEAMS", "TEAM LIST", "TEAMS LIST",
         )
         is_box_or_save_ch = "boxscore" in ch_name or "save" in ch_name
         if not is_explicit_global_trigger and not is_box_or_save_ch and ch_name not in ("season-games", "games") and not ch_name.endswith("-games"):
@@ -6296,6 +6352,16 @@ class NHL95SaveStateBot(discord.Client):
                 st_file = discord.File(io.BytesIO(st_bytes), filename="standings_leaders.png")
                 await message.channel.send(file=st_file)
                 print(f"📊 [STANDINGS] Posted standings_leaders.png for Season {s_id} in #{ch_name}")
+            return
+
+        if upper_text in ("TEAMS", "TEAM LIST", "TEAMS LIST"):
+            try:
+                await message.add_reaction("🏒")
+            except Exception:
+                pass
+            teams_embed = await asyncio.to_thread(self.build_season_teams_embed, s_id, is_orig6)
+            await message.channel.send(embed=teams_embed)
+            print(f"🏒 [TEAMS] Posted team list for Season {s_id} in #{ch_name}")
             return
 
         # Allow all on-demand commands across #season-games, #games, #2013-boxscores, #boxscores, #2013-saves, #season-saves
@@ -6394,7 +6460,7 @@ class NHL95SaveStateBot(discord.Client):
                 examples = "`BOS`, `CHI`, `DET`, `MTL`, `NYR`, `TOR`" if is_orig6 else "`VHV`, `TEG`, `PRO`, `PIT`, `TBP`, `WDY`"
                 await message.channel.send(
                     f"🏒 **Season {s_id} ({get_league_code(s_id)})** — Type any 3-letter team code (e.g. {examples}) "
-                    f"to check that team's remaining games & ping opponents, or type **`BRACKET`** / **`STANDINGS`**!"
+                    f"to check that team's remaining games & ping opponents, or type **`TEAMS`** / **`BRACKET`** / **`STANDINGS`**!"
                 )
             return
 
