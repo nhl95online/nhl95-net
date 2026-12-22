@@ -7107,208 +7107,188 @@ export default function DraftPage() {
         })()}
 
         {/* ========================================================================= */}
-        {/* TAB 2: PAST DRAFTS ARCHIVE (Strictly 1 Draft Viewport) */}
+        {/* TAB 2: PAST DRAFTS ARCHIVE                                                */}
         {/* ========================================================================= */}
         {activeTab === 'past' && (
-          <div className="space-y-6">
-            
-            {/* TOP HERO: Past Selector & Metrics */}
-            <div className="space-y-4">
-                
-                {/* League & Season Selector Toolbar */}
-                <div className="bg-[#fdfaf5] border border-black/20 p-4 sm:p-5 shadow-xs space-y-4">
-                  <div>
-                    <h3 className="text-xs font-mono font-black uppercase tracking-wider text-slate-700 mb-2">
-                      1. Select League Tier:
-                    </h3>
+          <div className="space-y-4">
+            {/* Compact Filter & Stats Bar */}
+            <div className="bg-[#fdfaf5] border border-black/25 p-3 sm:p-4 space-y-3">
+              {/* League Filter */}
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <button
+                  onClick={() => handlePastLeagueChange('ALL')}
+                  className={`px-2.5 py-1 text-[11px] font-black uppercase border transition-colors cursor-pointer h-8 ${
+                    pastLeagueType === 'ALL'
+                      ? 'bg-black text-white border-black'
+                      : 'bg-white text-slate-700 border-black/25 hover:border-black hover:text-black'
+                  }`}
+                >
+                  All Leagues
+                </button>
 
-                    {/* League Filter Buttons */}
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <button
-                        onClick={() => handlePastLeagueChange('ALL')}
-                        className={`px-3 py-1.5 text-xs font-black uppercase border-2 border-black transition-all cursor-pointer ${
-                          pastLeagueType === 'ALL'
-                            ? 'bg-black text-white shadow-xs'
-                            : 'bg-white text-black hover:bg-neutral-100'
-                        }`}
-                      >
-                        All Leagues
-                      </button>
+                {(['W', 'Q', 'O', 'V', 'G'] as const).map((type) => {
+                  const conf = LEAGUE_LOGOS[type];
+                  const isSelected = pastLeagueType === type;
 
-                      {(['W', 'Q', 'O', 'V', 'G'] as const).map((type) => {
-                        const conf = LEAGUE_LOGOS[type];
-                        const isSelected = pastLeagueType === type;
-
-                        return (
-                          <button
-                            key={type}
-                            onClick={() => handlePastLeagueChange(type)}
-                            className={`px-3 py-1 text-xs font-black uppercase border-2 flex items-center gap-1.5 transition-all h-9 cursor-pointer ${
-                              isSelected
-                                ? 'bg-yellow-100 border-black shadow-xs ring-1 ring-black text-black'
-                                : 'bg-white border-black/40 opacity-75 hover:opacity-100 hover:border-black text-slate-800'
-                            }`}
-                            title={conf.name}
-                          >
-                            {conf.logoUrl ? (
-                              <img
-                                src={conf.logoUrl}
-                                alt={conf.name}
-                                className="h-5 w-auto max-w-[50px] object-contain"
-                                onError={(e) => {
-                                  if (conf.fallbackUrl && e.currentTarget.src !== conf.fallbackUrl) {
-                                    e.currentTarget.src = conf.fallbackUrl;
-                                  }
-                                }}
-                              />
-                            ) : (
-                              <span>{type}</span>
-                            )}
-                            <span className="text-[11px] font-bold">{conf.name}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* Single Historical Draft Selector Dropdown & Search */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-black/20">
-                    <div>
-                      <label className="block text-[11px] font-black uppercase font-mono mb-1 text-slate-800">
-                        2. Select Historical Draft (1 At A Time):
-                      </label>
-                      <select
-                        value={pastLeagueId}
-                        onChange={(e) => setPastLeagueId(e.target.value)}
-                        className="w-full bg-yellow-100 border-2 border-black px-3 py-2 text-xs font-black uppercase focus:outline-none cursor-pointer shadow-xs ring-1 ring-black"
-                      >
-                        {availablePastSeasons.map((s) => (
-                          <option key={s.leagueId} value={s.leagueId}>
-                            {s.seasonBadge}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="block text-[11px] font-black uppercase font-mono mb-1 text-slate-800">
-                        3. Search Inside {activePastSeasonMeta?.seasonBadge}:
-                      </label>
-                      <div className="relative">
-                        <Search className="absolute left-2.5 top-2.5 w-3.5 h-3.5 text-neutral-400" />
-                        <input
-                          type="text"
-                          value={pastSearchQuery}
-                          onChange={(e) => setPastSearchQuery(e.target.value)}
-                          placeholder="SEARCH PLAYER, FRANCHISE, COACH..."
-                          className="w-full bg-white border-2 border-black pl-8 pr-3 py-1.5 text-xs font-bold uppercase focus:outline-none font-sans"
+                  return (
+                    <button
+                      key={type}
+                      onClick={() => handlePastLeagueChange(type)}
+                      className={`px-2.5 py-1 text-[11px] font-black uppercase border flex items-center gap-1.5 transition-colors h-8 cursor-pointer ${
+                        isSelected
+                          ? 'bg-yellow-100 border-black text-black'
+                          : 'bg-white border-black/25 text-slate-700 hover:border-black hover:text-black'
+                      }`}
+                      title={conf.name}
+                    >
+                      {conf.logoUrl ? (
+                        <img
+                          src={conf.logoUrl}
+                          alt={conf.name}
+                          className="h-4 w-auto max-w-[36px] object-contain"
+                          onError={(e) => {
+                            if (conf.fallbackUrl && e.currentTarget.src !== conf.fallbackUrl) {
+                              e.currentTarget.src = conf.fallbackUrl;
+                            }
+                          }}
                         />
-                      </div>
-                    </div>
-                  </div>
+                      ) : (
+                        <span>{type}</span>
+                      )}
+                      <span>{conf.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Draft Selector & Search */}
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                <div className="sm:col-span-5">
+                  <select
+                    aria-label="Select historical draft"
+                    value={pastLeagueId}
+                    onChange={(e) => setPastLeagueId(e.target.value)}
+                    className="w-full h-9 bg-white border border-black px-3 text-xs font-black uppercase focus:outline-none cursor-pointer"
+                  >
+                    {availablePastSeasons.map((s) => (
+                      <option key={s.leagueId} value={s.leagueId}>
+                        {s.seasonBadge}
+                      </option>
+                    ))}
+                  </select>
                 </div>
 
-                {/* Historical Archive Stats Summary Cards */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  <div className="bg-[#fdfaf5] border-2 border-black p-3 text-center shadow-xs">
-                    <div className="text-[10px] font-mono uppercase font-bold text-slate-500">Class Selections</div>
-                    <div className="text-xl font-black font-mono text-black">{pastDraftStats.count}</div>
-                  </div>
+                <div className="sm:col-span-7 relative">
+                  <Search className="absolute left-2.5 top-2.5 w-4 h-4 text-neutral-400" />
+                  <input
+                    type="text"
+                    value={pastSearchQuery}
+                    onChange={(e) => setPastSearchQuery(e.target.value)}
+                    placeholder={`Search ${activePastSeasonMeta?.seasonBadge || 'draft'} by player, team, coach...`}
+                    className="w-full h-9 bg-white border border-black/30 focus:border-black pl-8 pr-8 text-xs font-bold uppercase focus:outline-none font-sans"
+                  />
+                  {pastSearchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setPastSearchQuery('')}
+                      aria-label="Clear search"
+                      className="absolute right-2.5 top-2.5 text-neutral-400 hover:text-black cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+              </div>
 
-                  <div className="bg-[#fdfaf5] border-2 border-black p-3 text-center shadow-xs">
-                    <div className="text-[10px] font-mono uppercase font-bold text-slate-500">Average Class OVR</div>
-                    <div className="text-xl font-black font-mono text-emerald-800">{pastDraftStats.avgOvr || '-'}</div>
-                  </div>
-
-                  <div className="bg-[#fdfaf5] border-2 border-black p-3 text-center shadow-xs">
-                    <div className="text-[10px] font-mono uppercase font-bold text-slate-500">Top Rated Pick</div>
-                    <div className="text-xs font-black uppercase truncate text-black">
-                      {pastDraftStats.topPick?.player || 'N/A'} {pastDraftStats.topPick?.ovr ? `(${pastDraftStats.topPick.ovr})` : ''}
-                    </div>
-                  </div>
-
-                  <div className="bg-[#fdfaf5] border-2 border-black p-3 text-center shadow-xs">
-                    <div className="text-[10px] font-mono uppercase font-bold text-slate-500">Most Drafted Pos</div>
-                    <div className="text-xl font-black font-mono text-blue-900">{pastDraftStats.topPosition}</div>
+              {/* Compact Summary Strip */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-black/15 border border-black/20 bg-white">
+                <div className="px-3 py-2 text-center">
+                  <div className="text-[10px] font-mono uppercase text-slate-500">Selections</div>
+                  <div className="text-base font-black font-mono text-black">{pastDraftStats.count}</div>
+                </div>
+                <div className="px-3 py-2 text-center">
+                  <div className="text-[10px] font-mono uppercase text-slate-500">Avg OVR</div>
+                  <div className="text-base font-black font-mono text-emerald-800">{pastDraftStats.avgOvr || '-'}</div>
+                </div>
+                <div className="px-3 py-2 text-center">
+                  <div className="text-[10px] font-mono uppercase text-slate-500">Top Pick</div>
+                  <div className="text-xs font-black uppercase truncate text-black pt-0.5">
+                    {pastDraftStats.topPick?.player || 'N/A'}{pastDraftStats.topPick?.ovr ? ` (${pastDraftStats.topPick.ovr})` : ''}
                   </div>
                 </div>
+                <div className="px-3 py-2 text-center">
+                  <div className="text-[10px] font-mono uppercase text-slate-500">Top Pos</div>
+                  <div className="text-base font-black font-mono text-blue-900">{pastDraftStats.topPosition}</div>
+                </div>
+              </div>
             </div>
 
             {/* Past Drafts Table */}
-            <div className="bg-[#fdfaf5] border border-black/20 p-4 sm:p-5 shadow-xs">
-              <div className="flex justify-between items-center mb-3">
-                <h3 className="font-mono text-xs font-black uppercase tracking-wider">
-                  Historical Ledger &bull; {activePastSeasonMeta?.seasonBadge} ({pastDraftsData.length} Picks)
+            <div className="bg-white border border-black/25 overflow-x-auto">
+              <div className="flex items-center justify-between px-3 py-2 bg-[#fdfaf5] border-b border-black/20">
+                <h3 className="font-mono text-xs font-black uppercase tracking-wider text-black">
+                  {activePastSeasonMeta?.seasonBadge} &bull; {pastDraftsData.length} Picks
                 </h3>
               </div>
 
-              <div className="bg-white border-2 border-black overflow-x-auto">
-                <table className="w-full text-left border-collapse text-xs min-w-[700px]">
-                  <thead>
-                    <tr className="bg-black text-white text-[10px] uppercase tracking-wider">
-                      <th className="py-2.5 px-3">SEASON / DRAFT</th>
-                      <th className="py-2.5 px-3">TEAM & COACH</th>
-                      <th className="py-2.5 px-3 text-center">RD</th>
-                      <th className="py-2.5 px-3 text-center">PK</th>
-                      <th className="py-2.5 px-3">PLAYER</th>
-                      <th className="py-2.5 px-3 text-center">POS</th>
-                      <th className="py-2.5 px-3 text-center">OVR</th>
-                      <th className="py-2.5 px-3">TRANSACTION</th>
+              <table className="w-full text-left border-collapse text-xs min-w-[640px]">
+                <thead>
+                  <tr className="bg-black text-white text-[10px] uppercase tracking-wider">
+                    <th className="py-2 px-3 text-center w-12">RD</th>
+                    <th className="py-2 px-3 text-center w-14">PK</th>
+                    <th className="py-2 px-3">TEAM & COACH</th>
+                    <th className="py-2 px-3">PLAYER</th>
+                    <th className="py-2 px-3 text-center w-16">POS</th>
+                    <th className="py-2 px-3 text-center w-16">OVR</th>
+                    <th className="py-2 px-3">TRANSACTION</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-200">
+                  {pastDraftsData.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="py-10 text-center italic text-gray-500 font-bold uppercase">
+                        No past draft records found for {activePastSeasonMeta?.seasonBadge}.
+                      </td>
                     </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-200">
-                    {pastDraftsData.length === 0 ? (
-                      <tr>
-                        <td colSpan={8} className="py-12 text-center italic text-gray-500 font-bold uppercase">
-                          No past draft records found for {activePastSeasonMeta?.seasonBadge}.
+                  ) : (
+                    pastDraftsData.map((d, i) => (
+                      <tr
+                        key={`past-${d.leagueId}-${d.rd}-${d.pk}-${i}`}
+                        className="hover:bg-yellow-50/70 transition-colors"
+                      >
+                        <td className="py-2 px-3 text-center font-mono text-slate-600">{d.rd}</td>
+                        <td className="py-2 px-3 text-center font-mono font-bold text-black">#{d.pk}</td>
+                        <td className="py-2 px-3">
+                          <div className="flex items-center gap-2 font-bold uppercase">
+                            {d.logo && <img src={d.logo} className="w-5 h-5 object-contain shrink-0" alt="" />}
+                            <div>
+                              <span className="text-black">{d.team}</span>
+                              {d.coachName && (
+                                <span className="block text-[9.5px] text-slate-500 font-mono lowercase">
+                                  {d.coachName}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </td>
+                        <td className="py-2 px-3 font-bold uppercase text-black">{d.player}</td>
+                        <td className="py-2 px-3 text-center font-mono">
+                          <span className="bg-neutral-100 text-black px-1.5 py-0.5 text-[10px] font-bold border border-black/15">
+                            {d.pos || 'F'}
+                          </span>
+                        </td>
+                        <td className="py-2 px-3 text-center font-mono font-bold text-black">
+                          {d.ovr ?? '-'}
+                        </td>
+                        <td className="py-2 px-3 text-gray-600 font-sans text-[11px]">
+                          {d.transaction || 'Original Selection'}
                         </td>
                       </tr>
-                    ) : (
-                      pastDraftsData.map((d, i) => {
-                        return (
-                          <tr
-                            key={`past-${d.leagueId}-${d.rd}-${d.pk}-${i}`}
-                            className="hover:bg-yellow-50 transition-colors"
-                          >
-                            <td className="py-2.5 px-3 whitespace-nowrap">
-                              <span className="font-mono font-bold bg-neutral-100 text-black px-1.5 py-0.5 border border-black text-[10px] uppercase">
-                                {d.seasonBadge}
-                              </span>
-                            </td>
-                            <td className="py-2.5 px-3 flex items-center gap-2 font-bold uppercase">
-                              {d.logo && <img src={d.logo} className="w-5 h-5 object-contain" alt="" />}
-                              <div>
-                                <span className="text-black">{d.team}</span>
-                                {d.coachName && (
-                                  <span className="block text-[9.5px] text-slate-500 font-mono lowercase">
-                                    coach: {d.coachName}
-                                  </span>
-                                )}
-                              </div>
-                            </td>
-                            <td className="py-2.5 px-3 text-center font-mono">{d.rd}</td>
-                            <td className="py-2.5 px-3 text-center font-mono font-bold">#{d.pk}</td>
-                            <td className="py-2.5 px-3 font-bold uppercase text-black">{d.player}</td>
-                            <td className="py-2.5 px-3 text-center font-mono">
-                              <span className="bg-neutral-100 text-black px-1.5 py-0.5 text-[10px] font-bold border border-black/20">
-                                {d.pos || 'F'}
-                              </span>
-                            </td>
-                            <td className="py-2.5 px-3 text-center font-mono font-bold">
-                              {d.ovr ?? '-'}
-                            </td>
-                            <td className="py-2.5 px-3 text-gray-600 font-sans text-[11px]">
-                              {d.transaction || 'Original Selection'}
-                            </td>
-                          </tr>
-                        );
-                      })
-                    )}
-                  </tbody>
-                </table>
-              </div>
+                    ))
+                  )}
+                </tbody>
+              </table>
             </div>
-
           </div>
         )}
 
