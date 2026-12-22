@@ -414,157 +414,6 @@ const extractDraftPlayerRatings = (ratingsRaw: any, playerInfoRaw: any, posRaw: 
 };
 
 // =========================================================================
-// HOCKEY CARD SPOTLIGHT COMPONENT
-// =========================================================================
-function HockeyCardSpotlight({ draftItem, title = "OFFICIAL DRAFT CARD" }: { draftItem: DraftData | null; title?: string }) {
-  if (!draftItem) {
-    return (
-      <div className="w-full max-w-[340px] mx-auto bg-gradient-to-b from-[#1c1f26] to-[#121418] text-white p-3.5 border-[3px] border-black rounded-xl shadow-[8px_8px_0px_rgba(0,0,0,1)] ring-1 ring-amber-400/30 text-center font-sans">
-        <div className="border-2 border-dashed border-neutral-600/80 rounded-lg p-6 flex flex-col items-center justify-center min-h-[360px]">
-          <Star className="w-10 h-10 text-amber-400/50 mb-3 animate-pulse" />
-          <div className="text-xs font-black uppercase tracking-wider text-neutral-200 font-mono">
-            ★ SPOTLIGHT CARD DECK ★
-          </div>
-          <p className="text-[11px] text-neutral-400 mt-1.5 italic max-w-[200px]">
-            Click any pick on the draft floor to view their official hockey trading card!
-          </p>
-        </div>
-      </div>
-    );
-  }
-
-  const ratings = draftItem.ratings || {};
-  const ovr = draftItem.ovr || 75;
-
-  return (
-    <div className="w-full max-w-[340px] mx-auto relative group">
-      {/* 3D Trading Card Frame */}
-      <div className="relative bg-gradient-to-b from-[#181a20] via-[#222630] to-[#0f1116] text-white p-3 sm:p-3.5 border-[3px] border-black rounded-xl shadow-[8px_8px_0px_rgba(0,0,0,1)] ring-1 ring-amber-400/60 overflow-hidden transition-all duration-200 hover:shadow-[10px_10px_0px_rgba(0,0,0,1)] hover:-translate-y-0.5">
-        
-        {/* Holographic Header Foil Bar */}
-        <div className="flex items-center justify-between border-b border-amber-400/40 pb-1.5 mb-2 font-mono text-[9px] uppercase tracking-wider">
-          <div className="flex items-center gap-1.5 text-amber-300 font-black truncate">
-            <Sparkles className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-            <span className="truncate">{draftItem.seasonBadge}</span>
-          </div>
-          <span className="bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400 text-black font-black px-2 py-0.5 rounded-xs font-sans tracking-tight text-[8px] shrink-0 border border-black/40 shadow-xs">
-            {title}
-          </span>
-        </div>
-
-        {/* Card Crest & Pick Header Strip */}
-        <div className="relative bg-gradient-to-r from-black via-neutral-900 to-black border-2 border-amber-400/70 rounded-md p-2.5 mb-2.5 shadow-inner flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5 min-w-0">
-            {draftItem.logo && (
-              <div className="w-10 h-10 bg-white/95 border-2 border-black rounded-full p-1 shadow-lg flex items-center justify-center ring-1 ring-amber-400 shrink-0">
-                <img src={draftItem.logo} alt={draftItem.team} className="max-h-full max-w-full object-contain" />
-              </div>
-            )}
-            <div className="flex flex-col gap-1 min-w-0">
-              <div className="bg-black/85 border border-amber-400/90 px-2 py-0.5 rounded-xs text-[9px] font-mono font-black uppercase text-amber-300 shadow-xs flex items-center gap-1 w-fit">
-                <span>RD {draftItem.rd}</span>
-                <span className="text-white/40">&bull;</span>
-                <span className="text-white">PK #{draftItem.pk}</span>
-              </div>
-              {draftItem.pos && (
-                <div className="bg-black/90 border border-amber-400/60 text-amber-300 font-mono font-black text-[10px] px-2 py-0.5 rounded uppercase tracking-wider w-fit">
-                  POS: {draftItem.pos}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {draftItem.ovr && (
-            <div className="bg-gradient-to-b from-amber-300 via-amber-400 to-yellow-500 text-black border-2 border-black rounded-md px-2.5 py-1 text-center shadow-lg font-mono shrink-0">
-              <div className="text-[7px] font-black uppercase tracking-tighter leading-none text-black/80">OVR</div>
-              <div className="text-lg font-black leading-none">{draftItem.ovr}</div>
-            </div>
-          )}
-        </div>
-
-        {/* Card Nameplate & Team Plate */}
-        <div className="bg-gradient-to-r from-neutral-900 via-neutral-800 to-neutral-900 border-2 border-amber-400/60 rounded p-2.5 mb-2 shadow-xs">
-          <div className="text-[9px] font-mono uppercase font-bold text-amber-400 truncate tracking-wider">
-            {draftItem.team}
-          </div>
-          <h2 className="text-lg sm:text-xl font-black uppercase tracking-tight text-white leading-tight truncate">
-            {draftItem.player}
-          </h2>
-          <div className="text-[10px] font-sans text-neutral-300 truncate mt-0.5">
-            <span className="text-neutral-400 font-bold">Pick Note:</span> {draftItem.transaction || 'Original Selection'}
-          </div>
-        </div>
-
-        {/* Card Reverse / Scouting Attributes Matrix */}
-        <div className="bg-black/70 border border-neutral-700/80 rounded p-2 mb-2 font-mono">
-          <div className="flex justify-between items-center text-[8px] uppercase tracking-widest text-neutral-400 border-b border-neutral-800 pb-1 mb-1.5">
-            <span className="flex items-center gap-1">
-              <Star className="w-2.5 h-2.5 text-amber-400" />
-              Scouting Ratings
-            </span>
-            <span className="text-amber-400 font-bold">1 - 6 Scale</span>
-          </div>
-
-          <div className="grid grid-cols-2 gap-x-2.5 gap-y-1">
-            <CardAttribute label="AGI" value={ratings.Agility || Math.round(ovr / 16)} />
-            <CardAttribute label="SPD" value={ratings.Speed || Math.round(ovr / 16)} />
-            <CardAttribute label="PWR" value={ratings['Shot Power'] || ratings.Power || Math.round(ovr / 17)} />
-            <CardAttribute label="ACC" value={ratings['Shot Accuracy'] || ratings.Accuracy || Math.round(ovr / 17)} />
-            <CardAttribute label="PAS" value={ratings.Passing || Math.round(ovr / 16)} />
-            <CardAttribute label="DEF" value={ratings.Defense || Math.round(ovr / 17)} />
-          </div>
-        </div>
-
-        {/* Card Quick Action Links */}
-        <div className="flex items-center justify-between gap-1.5 text-[10px] font-sans font-bold pt-0.5">
-          <Link
-            href={
-              draftItem.player && draftItem.player !== 'N/A'
-                ? `/players?q=${encodeURIComponent(draftItem.player)}${draftItem.playerId ? `&id=${encodeURIComponent(String(draftItem.playerId))}` : ''}`
-                : '/players'
-            }
-            className="flex-1 bg-gradient-to-r from-amber-400 to-yellow-300 text-black py-1.5 px-2 text-center uppercase font-black hover:brightness-110 border border-black rounded-xs shadow-2xs flex items-center justify-center gap-1"
-          >
-            <Search className="w-3 h-3" />
-            Player Profile
-          </Link>
-          <Link
-            href={draftItem.teamId ? `/team/${draftItem.teamId}` : `/team`}
-            className="flex-1 bg-neutral-800 text-white py-1.5 px-2 text-center uppercase font-bold hover:bg-neutral-700 border border-neutral-600 rounded-xs flex items-center justify-center gap-1"
-          >
-            <Shield className="w-3 h-3" />
-            Team File
-          </Link>
-        </div>
-
-      </div>
-    </div>
-  );
-}
-
-function CardAttribute({ label, value }: { label: string; value: any }) {
-  const max = 6;
-  const num = Math.max(1, Math.min(6, Math.round(Number(value) || 3)));
-  const getColor = (v: number) => (v <= 2 ? "#ef4444" : v <= 4 ? "#f59e0b" : "#22c55e");
-
-  return (
-    <div className="flex items-center justify-between text-[9px] gap-1">
-      <span className="text-neutral-400 font-bold w-7">{label}</span>
-      <div className="flex gap-0.5 flex-1 max-w-[55px] bg-neutral-900 border border-neutral-700 p-0.5 rounded-2xs">
-        {[...Array(max)].map((_, i) => (
-          <div
-            key={i}
-            className="h-1.5 flex-1 rounded-3xs"
-            style={{ backgroundColor: i < num ? getColor(num) : '#333333' }}
-          />
-        ))}
-      </div>
-      <span className="font-bold text-white w-3 text-right">{num}</span>
-    </div>
-  );
-}
-
-// =========================================================================
 // MAIN DRAFT PAGE (Dynamic Discovery, Date Lock & Coach Turn Engine)
 // =========================================================================
 export default function DraftPage() {
@@ -7263,11 +7112,8 @@ export default function DraftPage() {
         {activeTab === 'past' && (
           <div className="space-y-6">
             
-            {/* TOP HERO: Past Selector & Metrics on Left, Legend Hockey Card on Top Right */}
-            <div className="grid grid-cols-12 gap-5 items-start">
-              
-              {/* LEFT: Toolbar & Class Metrics */}
-              <div className="col-span-12 lg:col-span-8 space-y-4">
+            {/* TOP HERO: Past Selector & Metrics */}
+            <div className="space-y-4">
                 
                 {/* League & Season Selector Toolbar */}
                 <div className="bg-[#fdfaf5] border border-black/20 p-4 sm:p-5 shadow-xs space-y-4">
@@ -7386,17 +7232,6 @@ export default function DraftPage() {
                     <div className="text-xl font-black font-mono text-blue-900">{pastDraftStats.topPosition}</div>
                   </div>
                 </div>
-              </div>
-
-              {/* TOP RIGHT: LEGEND HOCKEY CARD SPOTLIGHT */}
-              <div className="col-span-12 lg:col-span-4 flex flex-col items-center justify-center">
-                <div className="w-full text-center mb-1.5">
-                  <span className="font-mono text-[10px] font-black uppercase tracking-widest text-slate-600 bg-white px-2 py-0.5 border border-black inline-block">
-                    ★ Past Legend Hockey Card ★
-                  </span>
-                </div>
-                <HockeyCardSpotlight draftItem={podium} title="HISTORIC ROOKIE" />
-              </div>
             </div>
 
             {/* Past Drafts Table */}
@@ -7405,9 +7240,6 @@ export default function DraftPage() {
                 <h3 className="font-mono text-xs font-black uppercase tracking-wider">
                   Historical Ledger &bull; {activePastSeasonMeta?.seasonBadge} ({pastDraftsData.length} Picks)
                 </h3>
-                <span className="text-[10px] text-slate-500 font-sans">
-                  Click any legend to spotlight on their trading card
-                </span>
               </div>
 
               <div className="bg-white border-2 border-black overflow-x-auto">
@@ -7422,30 +7254,21 @@ export default function DraftPage() {
                       <th className="py-2.5 px-3 text-center">POS</th>
                       <th className="py-2.5 px-3 text-center">OVR</th>
                       <th className="py-2.5 px-3">TRANSACTION</th>
-                      <th className="py-2.5 px-3 text-center">CARD SPOTLIGHT</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-200">
                     {pastDraftsData.length === 0 ? (
                       <tr>
-                        <td colSpan={9} className="py-12 text-center italic text-gray-500 font-bold uppercase">
+                        <td colSpan={8} className="py-12 text-center italic text-gray-500 font-bold uppercase">
                           No past draft records found for {activePastSeasonMeta?.seasonBadge}.
                         </td>
                       </tr>
                     ) : (
                       pastDraftsData.map((d, i) => {
-                        const isPodiumActive = podium?.player === d.player && podium?.pk === d.pk && podium?.leagueId === d.leagueId;
-
                         return (
                           <tr
                             key={`past-${d.leagueId}-${d.rd}-${d.pk}-${i}`}
-                            onClick={() => {
-                              setPodium(d);
-                              window.scrollTo({ top: 0, behavior: 'smooth' });
-                            }}
-                            className={`cursor-pointer hover:bg-yellow-50 transition-colors ${
-                              isPodiumActive ? 'bg-yellow-100 font-bold ring-2 ring-inset ring-black' : ''
-                            }`}
+                            className="hover:bg-yellow-50 transition-colors"
                           >
                             <td className="py-2.5 px-3 whitespace-nowrap">
                               <span className="font-mono font-bold bg-neutral-100 text-black px-1.5 py-0.5 border border-black text-[10px] uppercase">
@@ -7476,19 +7299,6 @@ export default function DraftPage() {
                             </td>
                             <td className="py-2.5 px-3 text-gray-600 font-sans text-[11px]">
                               {d.transaction || 'Original Selection'}
-                            </td>
-                            <td className="py-2.5 px-3 text-center">
-                              <button
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setPodium(d);
-                                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                                }}
-                                className="text-[10px] font-black uppercase bg-black text-white hover:bg-neutral-800 px-2 py-0.5 border border-black cursor-pointer flex items-center gap-1 mx-auto"
-                              >
-                                <Sparkles className="w-2.5 h-2.5 text-amber-300" />
-                                Card
-                              </button>
                             </td>
                           </tr>
                         );
