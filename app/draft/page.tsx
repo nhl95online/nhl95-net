@@ -4,7 +4,7 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
 import Link from 'next/link';
 import { 
-  Trophy, Clock, CheckCircle2, Search, Filter, Sparkles, UserCheck, 
+  Trophy, Clock, CheckCircle2, Search, Filter, Sparkles, 
   AlertCircle, ChevronDown, ChevronRight, Layers, ArrowRight, Shield, 
   Flame, ExternalLink, RefreshCw, Send, PlusCircle, HelpCircle, Eye,
   SlidersHorizontal, Check, Award, Calendar, Star, Lock, Unlock, Timer,
@@ -90,7 +90,6 @@ interface TeamInfo {
 }
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://prdfunbzqsvqlyiwmuqp.supabase.co';
-const PORTRAIT_BUCKET = "nhl%20players";
 
 const LEAGUE_LOGOS: Record<string, { name: string; logoUrl: string; fallbackUrl?: string }> = {
   W: {
@@ -414,46 +413,6 @@ const extractDraftPlayerRatings = (ratingsRaw: any, playerInfoRaw: any, posRaw: 
   return { isG: false, pos: cleanPos || 'F', ovr, weightLbs, hand, attrs };
 };
 
-// Player Portrait Component
-const PlayerPortrait = ({ name, className = "w-20 h-20" }: { name: string; className?: string }) => {
-  const filename = (name || '').toLowerCase().replace(/[^a-z0-9]/g, '_').replace(/_+/g, '_');
-  const [imgSrc, setImgSrc] = useState(`${SUPABASE_URL}/storage/v1/object/public/${PORTRAIT_BUCKET}/${filename}.png`);
-  const [hasError, setHasError] = useState(false);
-
-  useEffect(() => {
-    if (!name || name === 'N/A') {
-      setHasError(true);
-      return;
-    }
-    setHasError(false);
-    setImgSrc(`${SUPABASE_URL}/storage/v1/object/public/${PORTRAIT_BUCKET}/${filename}.png`);
-  }, [name, filename]);
-
-  if (hasError || !name || name === 'N/A') {
-    return (
-      <div className={`${className} bg-neutral-900 border border-neutral-700 flex flex-col items-center justify-center text-neutral-400 shrink-0 font-sans shadow-inner`}>
-        <UserCheck className="w-10 h-10 opacity-40 text-neutral-400" />
-        <span className="text-[8px] uppercase font-bold tracking-wider mt-1 opacity-70">No Portrait</span>
-      </div>
-    );
-  }
-
-  return (
-    <img
-      src={imgSrc}
-      alt={name}
-      className={`${className} object-cover bg-neutral-900 shrink-0`}
-      onError={() => {
-        if (imgSrc.endsWith('.png')) {
-          setImgSrc(`${SUPABASE_URL}/storage/v1/object/public/${PORTRAIT_BUCKET}/${filename}.jpg`);
-        } else {
-          setHasError(true);
-        }
-      }}
-    />
-  );
-};
-
 // =========================================================================
 // HOCKEY CARD SPOTLIGHT COMPONENT
 // =========================================================================
@@ -493,45 +452,34 @@ function HockeyCardSpotlight({ draftItem, title = "OFFICIAL DRAFT CARD" }: { dra
           </span>
         </div>
 
-        {/* Main Framed Photo Box */}
-        <div className="relative bg-gradient-to-t from-black via-neutral-900 to-neutral-800 border-2 border-amber-400/70 rounded-md p-1 mb-2.5 overflow-hidden shadow-inner">
-          
-          {/* Top Left Foil Badge: Draft Round & Overall Pick */}
-          <div className="absolute top-2 left-2 z-20 bg-black/85 backdrop-blur-xs border border-amber-400/90 px-2 py-0.5 rounded-xs text-[9px] font-mono font-black uppercase text-amber-300 shadow-md flex items-center gap-1">
-            <span>RD {draftItem.rd}</span>
-            <span className="text-white/40">&bull;</span>
-            <span className="text-white">PK #{draftItem.pk}</span>
-          </div>
-
-          {/* Top Right Gold Foil OVR Star Badge */}
-          {draftItem.ovr && (
-            <div className="absolute top-2 right-2 z-20 bg-gradient-to-b from-amber-300 via-amber-400 to-yellow-500 text-black border-2 border-black rounded-md px-2 py-0.5 text-center shadow-lg font-mono">
-              <div className="text-[7px] font-black uppercase tracking-tighter leading-none text-black/80">OVR</div>
-              <div className="text-base font-black leading-none">{draftItem.ovr}</div>
-            </div>
-          )}
-
-          {/* Player Portrait */}
-          <div className="relative w-full h-44 sm:h-48 flex items-center justify-center overflow-hidden rounded bg-neutral-950">
-            <PlayerPortrait name={draftItem.player} className="w-full h-full object-cover" />
-            
-            {/* Vignette Shadow Overlay */}
-            <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-transparent to-black/25 pointer-events-none" />
-
-            {/* Bottom Left Team Logo Foil Coin */}
+        {/* Card Crest & Pick Header Strip */}
+        <div className="relative bg-gradient-to-r from-black via-neutral-900 to-black border-2 border-amber-400/70 rounded-md p-2.5 mb-2.5 shadow-inner flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
             {draftItem.logo && (
-              <div className="absolute bottom-2 left-2 z-20 w-10 h-10 bg-white/95 border-2 border-black rounded-full p-1 shadow-lg flex items-center justify-center ring-1 ring-amber-400">
+              <div className="w-10 h-10 bg-white/95 border-2 border-black rounded-full p-1 shadow-lg flex items-center justify-center ring-1 ring-amber-400 shrink-0">
                 <img src={draftItem.logo} alt={draftItem.team} className="max-h-full max-w-full object-contain" />
               </div>
             )}
-
-            {/* Position Ribbon on Photo */}
-            {draftItem.pos && (
-              <div className="absolute bottom-2 right-2 z-20 bg-black/90 border border-amber-400/80 text-amber-300 font-mono font-black text-[10px] px-2 py-0.5 rounded uppercase tracking-wider shadow-sm">
-                POS: {draftItem.pos}
+            <div className="flex flex-col gap-1 min-w-0">
+              <div className="bg-black/85 border border-amber-400/90 px-2 py-0.5 rounded-xs text-[9px] font-mono font-black uppercase text-amber-300 shadow-xs flex items-center gap-1 w-fit">
+                <span>RD {draftItem.rd}</span>
+                <span className="text-white/40">&bull;</span>
+                <span className="text-white">PK #{draftItem.pk}</span>
               </div>
-            )}
+              {draftItem.pos && (
+                <div className="bg-black/90 border border-amber-400/60 text-amber-300 font-mono font-black text-[10px] px-2 py-0.5 rounded uppercase tracking-wider w-fit">
+                  POS: {draftItem.pos}
+                </div>
+              )}
+            </div>
           </div>
+
+          {draftItem.ovr && (
+            <div className="bg-gradient-to-b from-amber-300 via-amber-400 to-yellow-500 text-black border-2 border-black rounded-md px-2.5 py-1 text-center shadow-lg font-mono shrink-0">
+              <div className="text-[7px] font-black uppercase tracking-tighter leading-none text-black/80">OVR</div>
+              <div className="text-lg font-black leading-none">{draftItem.ovr}</div>
+            </div>
+          )}
         </div>
 
         {/* Card Nameplate & Team Plate */}
@@ -770,6 +718,7 @@ export default function DraftPage() {
   const [pastLeagueType, setPastLeagueType] = useState<string>('W');
   const [pastLeagueId, setPastLeagueId] = useState<string>('1');
   const [pastSearchQuery, setPastSearchQuery] = useState<string>('');
+  const hasInitializedPastRef = useRef(false);
 
   // Coach Submission Desk State
   const [coachSearch, setCoachSearch] = useState('');
@@ -1315,11 +1264,14 @@ export default function DraftPage() {
       setFloorLeague(activeDrafts[0].leagueType);
       setFloorLeagueId(activeDrafts[0].leagueId);
     }
-    if (!completedDraftLeagues.has(pastLeagueId) && completedDraftLeagues.size > 0) {
-      const newestCompleted = seasons.find(s => completedDraftLeagues.has(s.leagueId));
-      if (newestCompleted) {
-        setPastLeagueType(newestCompleted.leagueType);
-        setPastLeagueId(newestCompleted.leagueId);
+    if (!hasInitializedPastRef.current && completedDraftLeagues.size > 0) {
+      hasInitializedPastRef.current = true;
+      if (!completedDraftLeagues.has(pastLeagueId)) {
+        const newestCompleted = seasons.find(s => completedDraftLeagues.has(s.leagueId));
+        if (newestCompleted) {
+          setPastLeagueType(newestCompleted.leagueType);
+          setPastLeagueId(newestCompleted.leagueId);
+        }
       }
     }
   }, [completedDraftLeagues, activeDrafts, floorLeagueId, pastLeagueId, seasons]);
@@ -2206,10 +2158,15 @@ export default function DraftPage() {
   };
 
   const handlePastLeagueChange = (newLeagueType: string) => {
+    hasInitializedPastRef.current = true;
     setPastLeagueType(newLeagueType);
     const matches = seasons.filter(s => newLeagueType === 'ALL' || s.leagueType === newLeagueType);
     if (matches.length > 0) {
-      setPastLeagueId(matches[0].leagueId);
+      const preferred =
+        matches.find(s => completedDraftLeagues.has(s.leagueId)) ||
+        matches.find(s => data.some(d => d.leagueId === s.leagueId && d.player && d.player !== 'N/A')) ||
+        matches[0];
+      setPastLeagueId(preferred.leagueId);
     }
   };
 
