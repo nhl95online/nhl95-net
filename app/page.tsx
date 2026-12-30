@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
 import Nhl95Ticker from '@/components/Nhl95Ticker';
+import SeasonEndCountdown from '@/components/SeasonEndCountdown';
 
 interface SeasonOption {
   id: number;
@@ -2738,8 +2739,9 @@ export default function HomePage() {
             </div>
           </div>
 
-          {/* 3. Compact Playoff Series Tracker (or Cutline Watch) */}
-          <div className="border-t border-neutral-800 pt-3">
+          {/* 3. Season End Countdown & Playoff Series Tracker */}
+          <div className="border-t border-neutral-800 pt-3 space-y-2.5">
+            <SeasonEndCountdown leagueId={selectedSeason} seasonLabel={activeSeasonLabel} variant="dark" />
             <div className="flex items-center justify-between border-b border-neutral-700 mb-2.5 pb-1">
               <h2 className="font-bold uppercase tracking-tight text-sm text-white leading-tight">
                 {playoffSeries.length > 0 ? `${activeSeasonLabel} Playoffs` : `${activeSeasonLabel} Cutline`}

@@ -3634,15 +3634,51 @@ def set_league_mode_override(season_id: int, mode: Optional[str]) -> None:
         json.dump(data, f, indent=2)
 
 
+def is_season_end_date_reached(season_id: int) -> bool:
+    """Checks leagues.rules_json.season_end_date in Supabase; returns True once current UTC time passes it."""
+    try:
+        rows = supabase.select(
+            "leagues",
+            {"select": "league_id,rules_json", "league_id": f"eq.{int(season_id)}"},
+        ) or []
+        if not rows:
+            return False
+        raw_rules = rows[0].get("rules_json")
+        if isinstance(raw_rules, str):
+            raw_rules = json.loads(raw_rules)
+        if not isinstance(raw_rules, dict):
+            return False
+        raw_end = raw_rules.get("season_end_date") or raw_rules.get("playoff_start_date")
+        if not raw_end or not isinstance(raw_end, str):
+            return False
+        iso_str = raw_end.strip().replace("Z", "+00:00")
+        end_dt = datetime.fromisoformat(iso_str)
+        if end_dt.tzinfo is None:
+            end_dt = end_dt.replace(tzinfo=timezone.utc)
+        return datetime.now(timezone.utc) >= end_dt
+    except Exception:
+        return False
+
+
 def resolve_default_game_mode(season_id: int, is_playoffs_hint: bool, is_season_hint: bool) -> str:
-    """Resolves 'Season' vs 'Playoffs' using explicit hints, saved mode trigger, active league_playoffs, or schedule completion."""
+    """Resolves 'Season' vs 'Playoffs' using explicit hints, saved mode trigger, end-date countdown, active league_playoffs, or schedule completion."""
     if is_playoffs_hint:
         return "Playoffs"
     if is_season_hint:
         return "Season"
     override = get_league_mode_override(season_id)
-    if override in ("Season", "Playoffs"):
-        return override
+    if override == "Playoffs":
+        return "Playoffs"
+    try:
+        s_int = int(season_id)
+        if is_season_end_date_reached(s_int):
+            set_league_mode_override(s_int, "Playoffs")
+            print(f"⏰ Season {s_int} ({get_league_code(s_int)}) end date reached — auto-flipped to PLAYOFFS mode!")
+            return "Playoffs"
+    except Exception:
+        pass
+    if override == "Season":
+        return "Season"
     try:
         s_int = int(season_id)
         po_rows = supabase.select(
