@@ -264,11 +264,26 @@ export async function POST(req: NextRequest) {
 
       const { data: existingPlayoffGames } = await supabase
         .from('league_playoff_gamestats')
-        .select('game_id, game_number, home_team_id, away_team_id, home_score, away_score')
+        .select('game_id, game_number, home_team_id, away_team_id, home_score, away_score, total_faceoffs')
         .eq('playoff_id', resolvedPlayoffId)
         .order('game_number', { ascending: true });
 
       const seriesGames = existingPlayoffGames || [];
+      const matchedDuplicatePo = seriesGames.find(
+        (g: any) =>
+          Number(g.home_team_id) === homeTeamId &&
+          Number(g.away_team_id) === awayTeamId &&
+          Number(g.home_score ?? -1) === Number(game.homeTeam?.goals ?? -2) &&
+          Number(g.away_score ?? -1) === Number(game.awayTeam?.goals ?? -2) &&
+          Number(g.total_faceoffs ?? -1) === Number(game.totalFaceoffs ?? -2)
+      );
+      if (matchedDuplicatePo && !allowOverwrite && !targetGameId) {
+        return NextResponse.json({
+          error: `Duplicate playoff save state: ${awayTeamCode} @ ${homeTeamCode} (${game.awayTeam?.goals}-${game.homeTeam?.goals}) has already been recorded as Game #${matchedDuplicatePo.game_number} (Game ID #${matchedDuplicatePo.game_id}).`,
+          alreadyPlayed: true,
+          playedGameIds: [matchedDuplicatePo.game_id]
+        }, { status: 409 });
+      }
       let team1Wins = 0;
       let team2Wins = 0;
       seriesGames.forEach((g: any) => {
@@ -338,8 +353,24 @@ export async function POST(req: NextRequest) {
           const schedIds = scheduledGames.map(g => g.game_id);
           const { data: playedGames } = await supabase
             .from('league_gamestats')
-            .select('game_id')
+            .select('game_id, home_team_id, away_team_id, home_score, away_score, total_faceoffs')
             .in('game_id', schedIds);
+
+          const matchedDuplicateReg = (playedGames || []).find(
+            (p: any) =>
+              Number(p.home_team_id) === homeTeamId &&
+              Number(p.away_team_id) === awayTeamId &&
+              Number(p.home_score ?? -1) === Number(game.homeTeam?.goals ?? -2) &&
+              Number(p.away_score ?? -1) === Number(game.awayTeam?.goals ?? -2) &&
+              Number(p.total_faceoffs ?? -1) === Number(game.totalFaceoffs ?? -2)
+          );
+          if (matchedDuplicateReg && !allowOverwrite) {
+            return NextResponse.json({
+              error: `Duplicate save state: ${awayTeamCode} @ ${homeTeamCode} (${game.awayTeam?.goals}-${game.homeTeam?.goals}) has already been recorded as Game #${matchedDuplicateReg.game_id}.`,
+              alreadyPlayed: true,
+              playedGameIds: [matchedDuplicateReg.game_id]
+            }, { status: 409 });
+          }
 
           const playedSet = new Set((playedGames || []).map(p => p.game_id));
           const unplayed = scheduledGames.find(g => {

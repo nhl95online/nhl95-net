@@ -968,6 +968,22 @@ class SupabaseRestClient:
         body = self._urlopen(url, method="GET")
         return json.loads(body) if body else []
 
+    def select_all(self, table: str, params: Dict[str, str], page_size: int = 1000) -> List[Dict[str, Any]]:
+        all_rows: List[Dict[str, Any]] = []
+        offset = 0
+        while True:
+            page_params = dict(params)
+            page_params["limit"] = str(page_size)
+            page_params["offset"] = str(offset)
+            batch = self.select(table, page_params)
+            if not batch:
+                break
+            all_rows.extend(batch)
+            if len(batch) < page_size:
+                break
+            offset += page_size
+        return all_rows
+
     def insert(self, table: str, payload: Any, upsert: bool = False, on_conflict: Optional[str] = None) -> List[Dict[str, Any]]:
         url = f"{self.base_url}/{table}"
         if on_conflict:
@@ -1649,28 +1665,32 @@ def render_standings_and_leaders_png(s_id: int, is_playoff_mode: bool = False) -
                     "league_standings",
                     {"select": "*", "season_id": f"eq.{s_id}"},
                 ) or []
-        teams_data = supabase.select(
+        teams_data = supabase.select_all(
             "league_teams",
-            {"select": "*"},
+            {"select": "*", "order": "team_id.asc"},
         ) or []
-        coaches_data = supabase.select(
+        coaches_data = supabase.select_all(
             "league_coaches",
-            {"select": "coach_id,coach_name"},
+            {"select": "coach_id,coach_name", "order": "coach_id.asc"},
         ) or []
         pstats_table = "league_playoff_player_stats_master" if is_playoff_mode else "league_player_stats_master"
-        pstats_rows = supabase.select(
+        pstats_rows = supabase.select_all(
             pstats_table,
-            {"select": "*", "league_id": f"eq.{s_id}"},
+            {"select": "*", "league_id": f"eq.{s_id}", "order": "game_id.asc,player_id.asc"},
         ) or []
-        players_data = supabase.select(
+        players_data = supabase.select_all(
             "league_rosters",
-            {"select": "player_id,player_name", "league_id": f"eq.{s_id}"},
+            {"select": "player_id,player_name", "league_id": f"eq.{s_id}", "order": "player_id.asc"},
         ) or []
         if not players_data:
-            players_data = supabase.select(
+            players_data = supabase.select_all(
                 "league_rosters",
-                {"select": "player_id,player_name"},
+                {"select": "player_id,player_name", "order": "player_id.asc"},
             ) or []
+        player_db_rows = supabase.select_all(
+            "league_player_database",
+            {"select": "player_id,player_name", "order": "player_id.asc"},
+        ) or []
     except Exception as e:
         print(f"Warning: Could not fetch standings/leaders data for PNG: {e}")
         return None
@@ -1692,9 +1712,12 @@ def render_standings_and_leaders_png(s_id: int, is_playoff_mode: bool = False) -
 
     player_name_map = {
         int(p["player_id"]): (p.get("player_name") or "").strip()
-        for p in players_data
-        if p.get("player_id") is not None
+        for p in player_db_rows
+        if p.get("player_id") is not None and (p.get("player_name") or "").strip()
     }
+    for p in players_data:
+        if p.get("player_id") is not None and (p.get("player_name") or "").strip():
+            player_name_map[int(p["player_id"])] = (p.get("player_name") or "").strip()
 
     # Sort standings by PTS desc, W desc, GD desc, GF desc
     standings_sorted = sorted(
@@ -3213,22 +3236,22 @@ def recalculate_and_save_season_standings(s_id: int) -> Dict[str, Any]:
     """Recalculates and upserts league_standings for season s_id (matching app/standings/page.tsx)."""
     try:
         try:
-            schedule_data = supabase.select(
+            schedule_data = supabase.select_all(
                 "league_schedule",
                 {"select": "*", "league_id": f"eq.{s_id}", "order": "game_id.asc"},
             )
         except Exception:
-            schedule_data = supabase.select(
+            schedule_data = supabase.select_all(
                 "league_schedule",
                 {"select": "*", "league_id": f"eq.{s_id}"},
             )
-        stats_data = supabase.select(
+        stats_data = supabase.select_all(
             "league_gamestats",
-            {"select": "*", "league_id": f"eq.{s_id}"},
+            {"select": "*", "league_id": f"eq.{s_id}", "order": "game_id.asc"},
         )
-        teams_data = supabase.select(
+        teams_data = supabase.select_all(
             "league_teams",
-            {"select": "*"},
+            {"select": "*", "order": "team_id.asc"},
         )
         try:
             existing_standings = supabase.select(
@@ -4327,6 +4350,39 @@ def ingest_save_state_to_supabase(
                 {"select": "game_id,home_team_id,away_team_id,home_score,away_score,total_faceoffs", "game_id": f"in.({','.join(str(x) for x in sched_ids)})"},
             )
             played_set = {int(p["game_id"]) for p in (played_games or [])}
+            matched_reg = next(
+                (
+                    p for p in (played_games or [])
+                    if int(p.get("game_id") or 0) not in excluded_ids
+                    and int(p.get("home_team_id") or 0) == home_team_id
+                    and int(p.get("away_team_id") or 0) == away_team_id
+                    and int(p.get("home_score") or 0) == int(game["homeTeam"]["goals"])
+                    and int(p.get("away_score") or 0) == int(game["awayTeam"]["goals"])
+                    and int(p.get("total_faceoffs") or 0) == int(game["totalFaceoffs"])
+                ),
+                None,
+            )
+            if matched_reg and not allow_overwrite:
+                return {
+                    "success": False,
+                    "alreadyPlayed": True,
+                    "seasonId": s_id,
+                    "gameMode": "Season",
+                    "gameId": int(matched_reg["game_id"]),
+                    "playedGameIds": [int(matched_reg["game_id"])],
+                    "matchup": f"{away_team_code} @ {home_team_code}",
+                    "gameResults": f"{away_team_code} {game['awayTeam']['goals']} - {game['homeTeam']['goals']} {home_team_code}",
+                    "boxscorePngBytes": render_retro_boxscore_png(
+                        game=game,
+                        away_team=away_team or {"team_name": away_team_code, "abbreviation": away_team_code},
+                        home_team=home_team or {"team_name": home_team_code, "abbreviation": home_team_code},
+                    ),
+                    "standingsPngBytes": render_standings_and_leaders_png(s_id, False) if render_summary_graphics else None,
+                    "error": (
+                        f"Duplicate save state: {away_team_code} @ {home_team_code} "
+                        f"({game['awayTeam']['goals']}-{game['homeTeam']['goals']}) was already recorded as Game #{matched_reg['game_id']}."
+                    ),
+                }
             unplayed = next(
                 (
                     g for g in scheduled_games
@@ -4338,19 +4394,6 @@ def ingest_save_state_to_supabase(
             if unplayed:
                 final_game_id = int(unplayed["game_id"])
             else:
-                # Check if BoxscoreBot just inserted this exact regular-season game seconds earlier
-                matched_reg = next(
-                    (
-                        p for p in (played_games or [])
-                        if int(p.get("game_id") or 0) not in excluded_ids
-                        and int(p.get("home_team_id") or 0) == home_team_id
-                        and int(p.get("away_team_id") or 0) == away_team_id
-                        and int(p.get("home_score") or 0) == int(game["homeTeam"]["goals"])
-                        and int(p.get("away_score") or 0) == int(game["awayTeam"]["goals"])
-                        and int(p.get("total_faceoffs") or 0) == int(game["totalFaceoffs"])
-                    ),
-                    None,
-                )
                 if matched_reg:
                     final_game_id = int(matched_reg["game_id"])
                 else:
@@ -4476,6 +4519,29 @@ def ingest_save_state_to_supabase(
 
         is_series_won = t1_wins >= wins_needed or t2_wins >= wins_needed
         if matched_existing_po:
+            if not allow_overwrite:
+                return {
+                    "success": False,
+                    "alreadyPlayed": True,
+                    "seasonId": s_id,
+                    "gameMode": "Playoffs",
+                    "gameId": int(matched_existing_po["game_id"]),
+                    "gameNumber": int(matched_existing_po["game_number"]),
+                    "playedGameIds": [int(matched_existing_po["game_id"])],
+                    "matchup": f"{away_team_code} @ {home_team_code}",
+                    "gameResults": f"{away_team_code} {game['awayTeam']['goals']} - {game['homeTeam']['goals']} {home_team_code}",
+                    "boxscorePngBytes": render_retro_boxscore_png(
+                        game=game,
+                        away_team=away_team or {"team_name": away_team_code, "abbreviation": away_team_code},
+                        home_team=home_team or {"team_name": home_team_code, "abbreviation": home_team_code},
+                    ),
+                    "playoffBracketPngBytes": render_playoff_bracket_png(s_id) if render_summary_graphics else None,
+                    "standingsPngBytes": render_standings_and_leaders_png(s_id, True) if render_summary_graphics else None,
+                    "error": (
+                        f"Duplicate playoff save state: {away_team_code} @ {home_team_code} "
+                        f"({game['awayTeam']['goals']}-{game['homeTeam']['goals']}) was already recorded as Game #{matched_existing_po['game_number']}."
+                    ),
+                }
             final_game_number = int(matched_existing_po["game_number"])
             final_game_id = int(matched_existing_po["game_id"])
         elif is_series_won and not allow_overwrite:
@@ -5601,7 +5667,8 @@ class NHL95SaveStateBot(discord.Client):
         self.allowed_channel_ids = set(allowed_channel_ids or [])
         self.processed_attachment_ids = set()
         self.processed_command_msg_ids = set()
-        self._processing_lock = asyncio.Lock()
+        self._processing_semaphore = asyncio.Semaphore(2)
+        self._channel_locks: Dict[int, asyncio.Lock] = {}
         self._scan_lock = asyncio.Lock()
 
     def get_discord_utc_now(self) -> datetime:
@@ -5753,7 +5820,8 @@ class NHL95SaveStateBot(discord.Client):
             key=lambda a: [int(s) if s.isdigit() else s for s in re.split(r"(\d+)", (a.filename or "").lower())]
         )
 
-        async with self._processing_lock:
+        channel_lock = self._channel_locks.setdefault(message.channel.id, asyncio.Lock())
+        async with self._processing_semaphore, channel_lock:
             if all(att.id in self.processed_attachment_ids for att in savestate_attachments):
                 return
             if is_backfill and await self.has_bot_reaction(message):
